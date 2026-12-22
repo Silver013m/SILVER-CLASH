@@ -70,6 +70,9 @@ func _load_game() -> void:
 	troops = int(config.get_value("village", "troops", troops))
 	town_hall_level = int(config.get_value("village", "town_hall_level", town_hall_level))
 	building_levels = config.get_value("village", "building_levels", building_levels)
+	for building in ["Town Hall", "Gold Mine", "Wood Camp", "Barracks", "Archer Tower", "Farm"]:
+		if not building_levels.has(building):
+			building_levels[building] = 1
 	placement_positions = config.get_value("village", "placement_positions", placement_positions)
 	upgrade_finish_times = config.get_value("village", "upgrade_finish_times", {})
 	last_save_time = int(config.get_value("village", "saved_at", Time.get_unix_time_from_system()))
