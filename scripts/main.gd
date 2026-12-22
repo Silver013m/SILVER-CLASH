@@ -15,6 +15,7 @@ var food := 700
 var town_hall_level := 1
 var building_levels := {"Town Hall": 1, "Gold Mine": 1, "Wood Camp": 1, "Barracks": 1, "Archer Tower": 1, "Farm": 1}
 var troops := 0
+var army := {"Swordsman": 0, "Archer": 0, "Giant": 0}
 var save_path := "user://silver_clash_save.cfg"
 var production_tick := 0.0
 var last_save_time := 0
@@ -52,6 +53,7 @@ func _save_game() -> void:
 	config.set_value("village", "stone", stone)
 	config.set_value("village", "food", food)
 	config.set_value("village", "troops", troops)
+	config.set_value("village", "army", army)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
 	config.set_value("village", "placement_positions", placement_positions)
@@ -68,6 +70,8 @@ func _load_game() -> void:
 	stone = int(config.get_value("village", "stone", stone))
 	food = int(config.get_value("village", "food", food))
 	troops = int(config.get_value("village", "troops", troops))
+	army = config.get_value("village", "army", {"Swordsman": troops, "Archer": 0, "Giant": 0})
+	troops = _army_total()
 	town_hall_level = int(config.get_value("village", "town_hall_level", town_hall_level))
 	building_levels = config.get_value("village", "building_levels", building_levels)
 	for building in ["Town Hall", "Gold Mine", "Wood Camp", "Barracks", "Archer Tower", "Farm"]:
@@ -159,11 +163,17 @@ func _build_interface() -> void:
 	army_content.add_theme_constant_override("separation", 8)
 	army_panel.add_child(army_content)
 	army_content.add_child(_label("ARMY CAMP", 19, GOLD))
-	army_content.add_child(_label("Train troops before attacking another village.", 14, MUTED))
-	var train_button := _button("Train 5 warriors  •  120 food")
-	train_button.pressed.connect(_train_troops)
-	army_content.add_child(train_button)
-	var battle_button := _button("⚔  TEST BATTLE")
+	army_content.add_child(_label("Choose units to build your attack force.", 14, MUTED))
+	var train_swords := _button("Train Swordsman  •  30 food")
+	train_swords.pressed.connect(_train_unit.bind("Swordsman"))
+	army_content.add_child(train_swords)
+	var train_archer := _button("Train Archer  •  45 food")
+	train_archer.pressed.connect(_train_unit.bind("Archer"))
+	army_content.add_child(train_archer)
+	var train_giant := _button("Train Giant  •  100 food + 20 gold")
+	train_giant.pressed.connect(_train_unit.bind("Giant"))
+	army_content.add_child(train_giant)
+	var battle_button := _button("⚔  SIMULATE RAID")
 	battle_button.pressed.connect(_start_battle)
 	army_content.add_child(battle_button)
 
@@ -197,7 +207,7 @@ func _refresh() -> void:
 		actions.add_child(upgrade)
 		row.add_child(actions)
 		buildings_box.add_child(row)
-	var troop_info := _label("Warriors ready: %d" % troops, 14, MUTED)
+	var troop_info := _label("Army: Swordsmen %d  |  Archers %d  |  Giants %d" % [int(army.get("Swordsman", 0)), int(army.get("Archer", 0)), int(army.get("Giant", 0))], 13, MUTED)
 	buildings_box.add_child(troop_info)
 
 func _upgrade_building(building: String) -> void:
@@ -275,26 +285,58 @@ func _refresh_map() -> void:
 			tile.pressed.connect(_place_building.bind(cell))
 			map_grid.add_child(tile)
 
-func _train_troops() -> void:
-	if food < 120:
-		status_label.text = "Not enough food to train warriors."
+func _army_total() -> int:
+	var total := 0
+	for unit in ["Swordsman", "Archer", "Giant"]:
+		total += int(army.get(unit, 0))
+	return total
+
+func _train_unit(unit: String) -> void:
+	var food_cost := {"Swordsman": 30, "Archer": 45, "Giant": 100}
+	var gold_cost := {"Swordsman": 0, "Archer": 0, "Giant": 20}
+	if food < int(food_cost[unit]) or gold < int(gold_cost[unit]):
+		status_label.text = "Not enough resources to train %s." % unit
 		return
-	food -= 120
-	troops += 5
-	status_label.text = "Five warriors joined your army."
+	food -= int(food_cost[unit])
+	gold -= int(gold_cost[unit])
+	army[unit] = int(army.get(unit, 0)) + 1
+	troops = _army_total()
+	status_label.text = "%s recruited. Your army now has %d units." % [unit, troops]
 	_save_game()
 	_refresh()
 
 func _start_battle() -> void:
-	if troops < 5:
-		status_label.text = "Train at least 5 warriors before battle."
+	var total := _army_total()
+	if total <= 0:
+		status_label.text = "Train at least one unit before a raid."
 		return
-	troops -= 5
-	gold += 90
-	food += 35
-	status_label.text = "Training battle complete! You earned 90 gold and 35 food. (Prototype battle)"
+	var attack_power := int(army.get("Swordsman", 0)) * 12 + int(army.get("Archer", 0)) * 10 + int(army.get("Giant", 0)) * 32
+	var enemy_power := 75 + town_hall_level * 12
+	var victory := attack_power >= enemy_power
+	var losses := 0
+	if victory:
+		losses = mini(total, maxi(1, int(round(float(enemy_power) / 55.0))))
+		gold += 120 + attack_power
+		wood += 70
+		food += 25
+		status_label.text = "Victory! Power %d vs %d. Lost %d units; loot: %d gold, 70 wood." % [attack_power, enemy_power, losses, 120 + attack_power]
+	else:
+		losses = mini(total, maxi(1, int(ceil(float(enemy_power - attack_power) / 25.0))))
+		status_label.text = "Raid failed. Power %d vs %d. Lost %d units. Train a stronger army." % [attack_power, enemy_power, losses]
+	_lose_units(losses)
+	troops = _army_total()
 	_save_game()
 	_refresh()
+
+func _lose_units(amount: int) -> void:
+	var remaining := amount
+	for unit in ["Swordsman", "Archer", "Giant"]:
+		var count := int(army.get(unit, 0))
+		var lost := mini(count, remaining)
+		army[unit] = count - lost
+		remaining -= lost
+		if remaining <= 0:
+			break
 
 func _add_map_tile(parent: GridContainer, emoji: String, building: String, detail: String) -> void:
 	var tile := PanelContainer.new()
