@@ -16,6 +16,7 @@ var operation := ""
 var pending_save_data: Dictionary = {}
 
 func _ready() -> void:
+	_load_settings()
 	http = HTTPRequest.new()
 	add_child(http)
 	http.request_completed.connect(_on_request_completed)
@@ -26,6 +27,7 @@ func configure(api_endpoint: String, app_project_id: String, app_database_id: St
 	project_id = app_project_id
 	database_id = app_database_id
 	collection_id = app_collection_id
+	_save_settings()
 
 func is_configured() -> bool:
 	return endpoint.begins_with("https://") and not project_id.is_empty() and not database_id.is_empty() and not collection_id.is_empty()
@@ -140,7 +142,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		return
 	if operation == "create_document":
 		if response_code >= 200 and response_code < 300:
-			completed.emit(true, "Cloud save created. Save again to upload current village data.", data)
+			completed.emit(true, "First cloud save created successfully.", data)
 		else:
 			completed.emit(false, _error_message(data, response_code), data)
 		return
@@ -170,3 +172,19 @@ func _load_session() -> void:
 		user_id = str(cfg.get_value("session", "user_id", ""))
 		session_secret = str(cfg.get_value("session", "secret", ""))
 		player_name = str(cfg.get_value("session", "player_name", ""))
+
+func _save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("appwrite", "endpoint", endpoint)
+	cfg.set_value("appwrite", "project_id", project_id)
+	cfg.set_value("appwrite", "database_id", database_id)
+	cfg.set_value("appwrite", "collection_id", collection_id)
+	cfg.save("user://silver_clash_appwrite.cfg")
+
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://silver_clash_appwrite.cfg") == OK:
+		endpoint = str(cfg.get_value("appwrite", "endpoint", endpoint))
+		project_id = str(cfg.get_value("appwrite", "project_id", ""))
+		database_id = str(cfg.get_value("appwrite", "database_id", ""))
+		collection_id = str(cfg.get_value("appwrite", "collection_id", ""))
