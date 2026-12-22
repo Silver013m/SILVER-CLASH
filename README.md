@@ -27,7 +27,7 @@ A cartoon-style village strategy game prototype for Android, built with **Godot 
 1. In the Appwrite Console, create a dedicated project for SILVER CLASH (do not reuse another app's project unless you intentionally want shared identity/data).
 2. Copy the project endpoint and Project ID from the project settings.
 3. Create a database and a collection for player saves. Add string attributes `playerName` and `saveData` (`saveData` must be large enough for the serialized village data).
-4. Enable Document Security on the collection. The game writes each save document using the signed-in user ID as its document ID and user-scoped read/update permissions.
+4. Enable Document Security on the collection and grant the **Users** role permission to create documents. The game writes each save document using the signed-in user ID as its document ID and user-scoped read/update permissions.
 5. In the game account panel, enter the exact endpoint, Project ID, Database ID and Collection ID, then create an account or sign in.
 6. Use **UPLOAD VILLAGE SAVE** and **DOWNLOAD CLOUD SAVE** to sync progress.
 
