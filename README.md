@@ -8,6 +8,9 @@ A cartoon-style village strategy game prototype for Android, built with **Godot 
 - Building upgrades with resource costs.
 - Basic troop training.
 - A placeholder training battle that rewards resources.
+- Automatic local saving of resources, troops and building levels.
+- Passive gold, wood and food production while the game is open.
+- Capped offline production when the player returns (up to 8 hours).
 
 ## Open the project
 1. Install Godot 4.
@@ -23,8 +26,9 @@ The current battle is a local prototype only. Real multiplayer, player accounts,
 
 ## Planned stages
 1. Playable village and resource loop.
-2. Building placement, timers and saving.
-3. Troop types, army composition and real battle simulation.
-4. Player accounts and cloud save.
-5. Matchmaking, server validation and multiplayer.
-6. Clans, leagues, progression and polish.
+2. Local saving, passive production and offline rewards (implemented). 
+3. Building placement and upgrade timers.
+4. Troop types, army composition and real battle simulation.
+5. Player accounts and cloud save.
+6. Matchmaking, server validation and multiplayer.
+7. Clans, leagues, progression and polish.
