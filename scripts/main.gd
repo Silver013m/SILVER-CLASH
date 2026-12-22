@@ -265,6 +265,7 @@ func _account_login() -> void:
 	if email_input.text.strip_edges().is_empty() or password_input.text.is_empty():
 		account_status_label.text = "Enter your email and password."
 		return
+	appwrite_service.player_name = player_name_input.text.strip_edges()
 	appwrite_service.login(email_input.text, password_input.text)
 
 func _cloud_save() -> void:
