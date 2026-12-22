@@ -13,7 +13,7 @@ var wood := 900
 var stone := 500
 var food := 700
 var town_hall_level := 1
-var building_levels := {"Gold Mine": 1, "Wood Camp": 1, "Barracks": 1, "Archer Tower": 1}
+var building_levels := {"Town Hall": 1, "Gold Mine": 1, "Wood Camp": 1, "Barracks": 1, "Archer Tower": 1, "Farm": 1}
 var troops := 0
 var save_path := "user://silver_clash_save.cfg"
 var production_tick := 0.0
@@ -21,6 +21,10 @@ var last_save_time := 0
 var status_label: Label
 var resources_label: Label
 var buildings_box: VBoxContainer
+var map_grid: GridContainer
+var selected_building := ""
+var placement_positions := {"Town Hall": Vector2i(1, 1), "Gold Mine": Vector2i(0, 0), "Wood Camp": Vector2i(2, 0), "Barracks": Vector2i(0, 2), "Archer Tower": Vector2i(2, 2), "Farm": Vector2i(1, 0)}
+var upgrade_finish_times := {}
 
 func _ready() -> void:
 	_load_game()
@@ -33,6 +37,7 @@ func _process(delta: float) -> void:
 		production_tick = 0.0
 		_collect_production(10)
 		_save_game()
+	_complete_upgrades()
 
 func _collect_production(seconds: int) -> void:
 	gold += int(building_levels.get("Gold Mine", 1)) * 5 * seconds / 10
@@ -49,6 +54,8 @@ func _save_game() -> void:
 	config.set_value("village", "troops", troops)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
+	config.set_value("village", "placement_positions", placement_positions)
+	config.set_value("village", "upgrade_finish_times", upgrade_finish_times)
 	config.set_value("village", "saved_at", int(Time.get_unix_time_from_system()))
 	config.save(save_path)
 
@@ -63,6 +70,8 @@ func _load_game() -> void:
 	troops = int(config.get_value("village", "troops", troops))
 	town_hall_level = int(config.get_value("village", "town_hall_level", town_hall_level))
 	building_levels = config.get_value("village", "building_levels", building_levels)
+	placement_positions = config.get_value("village", "placement_positions", placement_positions)
+	upgrade_finish_times = config.get_value("village", "upgrade_finish_times", {})
 	last_save_time = int(config.get_value("village", "saved_at", Time.get_unix_time_from_system()))
 	var away_seconds := clampi(int(Time.get_unix_time_from_system()) - last_save_time, 0, 28800)
 	if away_seconds > 0:
@@ -117,19 +126,14 @@ func _build_interface() -> void:
 	var description := _label("Build your settlement, collect resources and prepare your army.", 15, MUTED)
 	village_content.add_child(description)
 
-	var map := GridContainer.new()
-	map.columns = 2
-	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map.add_theme_constant_override("h_separation", 12)
-	map.add_theme_constant_override("v_separation", 12)
-	village_content.add_child(map)
-	_add_map_tile(map, "🏰", "Town Hall", "Core of your village")
-	_add_map_tile(map, "🪙", "Gold Mine", "Produces gold")
-	_add_map_tile(map, "🪵", "Wood Camp", "Produces wood")
-	_add_map_tile(map, "⚔", "Barracks", "Train your troops")
-	_add_map_tile(map, "🏹", "Archer Tower", "Protect your village")
-	_add_map_tile(map, "🌾", "Farm", "Food supplies")
+	map_grid = GridContainer.new()
+	map_grid.columns = 3
+	map_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_grid.add_theme_constant_override("h_separation", 8)
+	map_grid.add_theme_constant_override("v_separation", 8)
+	village_content.add_child(map_grid)
+	_refresh_map()
 
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = 340
@@ -178,25 +182,95 @@ func _refresh() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_color_override("font_color", TEXT)
 		row.add_child(info)
+		var actions := HBoxContainer.new()
+		var move := _button("Move")
+		move.pressed.connect(_select_building_for_placement.bind(building))
+		actions.add_child(move)
 		var upgrade := _button("Upgrade")
+		if upgrade_finish_times.has(building):
+			upgrade.text = "Upgrading"
+			upgrade.disabled = true
 		upgrade.pressed.connect(_upgrade_building.bind(building))
-		row.add_child(upgrade)
+		actions.add_child(upgrade)
+		row.add_child(actions)
 		buildings_box.add_child(row)
 	var troop_info := _label("Warriors ready: %d" % troops, 14, MUTED)
 	buildings_box.add_child(troop_info)
 
 func _upgrade_building(building: String) -> void:
-	var cost_gold := 100 * int(building_levels[building])
-	var cost_wood := 80 * int(building_levels[building])
+	if upgrade_finish_times.has(building):
+		status_label.text = "Upgrade already in progress."
+		return
+	var level := int(building_levels.get(building, 1))
+	var cost_gold := 100 * level
+	var cost_wood := 80 * level
 	if gold < cost_gold or wood < cost_wood:
 		status_label.text = "Not enough resources. Collect more gold and wood."
 		return
 	gold -= cost_gold
 	wood -= cost_wood
-	building_levels[building] += 1
-	status_label.text = "%s upgraded to level %d!" % [building, building_levels[building]]
+	var duration := 20 * level
+	upgrade_finish_times[building] = int(Time.get_unix_time_from_system()) + duration
+	status_label.text = "%s upgrade started (%d sec)." % [building, duration]
 	_save_game()
 	_refresh()
+
+func _complete_upgrades() -> void:
+	var now := int(Time.get_unix_time_from_system())
+	var completed: Array = []
+	for building in upgrade_finish_times.keys():
+		if now >= int(upgrade_finish_times[building]):
+			building_levels[building] = int(building_levels.get(building, 1)) + 1
+			completed.append(building)
+	for building in completed:
+		upgrade_finish_times.erase(building)
+		status_label.text = "%s upgrade completed!" % building
+		_save_game()
+		_refresh()
+
+func _select_building_for_placement(building: String) -> void:
+	selected_building = building
+	status_label.text = "Tap an empty map tile to move %s." % building
+
+func _place_building(cell: Vector2i) -> void:
+	if selected_building == "":
+		status_label.text = "Choose Move beside a building first."
+		return
+	for building in placement_positions.keys():
+		if building != selected_building and placement_positions[building] == cell:
+			status_label.text = "That tile is occupied. Choose an empty tile."
+			return
+	placement_positions[selected_building] = cell
+	status_label.text = "%s moved to tile %d, %d." % [selected_building, cell.x + 1, cell.y + 1]
+	selected_building = ""
+	_save_game()
+	_refresh_map()
+
+func _refresh_map() -> void:
+	if map_grid == null:
+		return
+	for child in map_grid.get_children():
+		child.queue_free()
+	var names := ["Town Hall", "Gold Mine", "Wood Camp", "Barracks", "Archer Tower", "Farm"]
+	var icons := {"Town Hall": "🏰", "Gold Mine": "🪙", "Wood Camp": "🪵", "Barracks": "⚔", "Archer Tower": "🏹", "Farm": "🌾"}
+	for y in range(3):
+		for x in range(3):
+			var cell := Vector2i(x, y)
+			var occupant := ""
+			for building in names:
+				if placement_positions.get(building, Vector2i(-1, -1)) == cell:
+					occupant = building
+					break
+			var tile := _button("")
+			tile.custom_minimum_size = Vector2(0, 92)
+			if occupant == "":
+				tile.text = "+\nEmpty"
+				tile.add_theme_color_override("font_color", MUTED)
+			else:
+				tile.text = "%s\n%s Lv.%d" % [icons[occupant], occupant, int(building_levels.get(occupant, 1))]
+				tile.add_theme_color_override("font_color", TEXT)
+			tile.pressed.connect(_place_building.bind(cell))
+			map_grid.add_child(tile)
 
 func _train_troops() -> void:
 	if food < 120:
