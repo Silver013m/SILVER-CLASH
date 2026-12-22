@@ -35,7 +35,8 @@ func is_configured() -> bool:
 func register_account(email: String, password: String, display_name: String) -> void:
 	if not _ready_to_connect():
 		return
-	var body := {"userId": "unique()", "email": email.strip_edges(), "password": password, "name": display_name.strip_edges()}
+	player_name = display_name.strip_edges()
+	var body := {"userId": "unique()", "email": email.strip_edges(), "password": password, "name": player_name}
 	_send("register", HTTPClient.METHOD_POST, "/account", body, false)
 
 func login(email: String, password: String) -> void:
@@ -111,7 +112,11 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		if response_code >= 200 and response_code < 300:
 			user_id = str(data.get("userId", ""))
 			session_secret = str(data.get("secret", ""))
-			player_name = str(data.get("name", "Chief"))
+			var returned_name := str(data.get("name", ""))
+			if not returned_name.is_empty():
+				player_name = returned_name
+			if player_name.is_empty():
+				player_name = "Chief"
 			_save_session()
 			completed.emit(true, "Signed in as %s." % player_name, data)
 		else:
