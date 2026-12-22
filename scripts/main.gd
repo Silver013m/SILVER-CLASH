@@ -202,14 +202,19 @@ func _add_account_panel(parent: VBoxContainer) -> void:
 	panel.add_child(content)
 	content.add_child(_label("PLAYER ACCOUNT & CLOUD SAVE", 17, GOLD))
 	endpoint_input = _line_edit("Endpoint (e.g. https://fra.cloud.appwrite.io/v1)")
+	endpoint_input.text = appwrite_service.endpoint if appwrite_service.endpoint != "https://cloud.appwrite.io/v1" else ""
 	content.add_child(endpoint_input)
 	project_input = _line_edit("Appwrite Project ID")
+	project_input.text = appwrite_service.project_id
 	content.add_child(project_input)
 	database_input = _line_edit("Database ID")
+	database_input.text = appwrite_service.database_id
 	content.add_child(database_input)
 	collection_input = _line_edit("Collection ID")
+	collection_input.text = appwrite_service.collection_id
 	content.add_child(collection_input)
 	player_name_input = _line_edit("Player name")
+	player_name_input.text = appwrite_service.player_name
 	content.add_child(player_name_input)
 	email_input = _line_edit("Email")
 	email_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
