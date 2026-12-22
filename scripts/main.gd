@@ -201,8 +201,7 @@ func _add_account_panel(parent: VBoxContainer) -> void:
 	content.add_theme_constant_override("separation", 6)
 	panel.add_child(content)
 	content.add_child(_label("PLAYER ACCOUNT & CLOUD SAVE", 17, GOLD))
-	endpoint_input = _line_edit("Appwrite endpoint (https://...)")
-	endpoint_input.text = "https://cloud.appwrite.io/v1"
+	endpoint_input = _line_edit("Endpoint (e.g. https://fra.cloud.appwrite.io/v1)")
 	content.add_child(endpoint_input)
 	project_input = _line_edit("Appwrite Project ID")
 	content.add_child(project_input)
