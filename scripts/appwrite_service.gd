@@ -13,6 +13,7 @@ var session_secret := ""
 var player_name := ""
 var http: HTTPRequest
 var operation := ""
+var pending_save_data: Dictionary = {}
 
 func _ready() -> void:
 	http = HTTPRequest.new()
@@ -50,11 +51,12 @@ func save_cloud_save(save_data: Dictionary) -> void:
 	if not _ready_to_connect() or not _has_session():
 		completed.emit(false, "Sign in before saving to cloud.", {})
 		return
+	pending_save_data = save_data.duplicate(true)
 	var body := {
 		"documentId": user_id,
 		"data": {
 			"playerName": player_name,
-			"saveData": JSON.stringify(save_data)
+			"saveData": JSON.stringify(pending_save_data)
 		},
 		"permissions": ["read(\"user:%s\")" % user_id, "update(\"user:%s\")" % user_id]
 	}
@@ -129,7 +131,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 			operation = "create_document"
 			var create_body := {
 				"documentId": user_id,
-				"data": {"playerName": player_name, "saveData": "{}"},
+				"data": {"playerName": player_name, "saveData": JSON.stringify(pending_save_data)},
 				"permissions": ["read(\"user:%s\")" % user_id, "update(\"user:%s\")" % user_id]
 			}
 			_send("create_document", HTTPClient.METHOD_POST, "/databases/%s/collections/%s/documents" % [database_id.uri_encode(), collection_id.uri_encode()], create_body, true)
