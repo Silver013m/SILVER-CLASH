@@ -1,1 +1,30 @@
-# SILVER-CLASH
+# SILVER CLASH
+
+A cartoon-style village strategy game prototype for Android, built with **Godot 4**.
+
+## Current prototype
+- Village overview with Town Hall, Gold Mine, Wood Camp, Barracks, Archer Tower and Farm.
+- Gold, wood, stone and food resource counters.
+- Building upgrades with resource costs.
+- Basic troop training.
+- A placeholder training battle that rewards resources.
+
+## Open the project
+1. Install Godot 4.
+2. Download this repository as a ZIP and extract it.
+3. In Godot, choose **Import** and select the extracted `project.godot`.
+4. Open the project and press **F6** or **F5** to run.
+
+## Android
+This is a Godot source project, not an APK yet. Android export requires the Godot Android export templates and Android SDK/JDK configured in the editor.
+
+## Online roadmap
+The current battle is a local prototype only. Real multiplayer, player accounts, clans, matchmaking and server-authoritative combat will be added in later stages. Client-side resource values in this prototype are not secure and must not be used as production online game data.
+
+## Planned stages
+1. Playable village and resource loop.
+2. Building placement, timers and saving.
+3. Troop types, army composition and real battle simulation.
+4. Player accounts and cloud save.
+5. Matchmaking, server validation and multiplayer.
+6. Clans, leagues, progression and polish.
