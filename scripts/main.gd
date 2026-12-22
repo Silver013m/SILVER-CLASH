@@ -15,13 +15,60 @@ var food := 700
 var town_hall_level := 1
 var building_levels := {"Gold Mine": 1, "Wood Camp": 1, "Barracks": 1, "Archer Tower": 1}
 var troops := 0
+var save_path := "user://silver_clash_save.cfg"
+var production_tick := 0.0
+var last_save_time := 0
 var status_label: Label
 var resources_label: Label
 var buildings_box: VBoxContainer
 
 func _ready() -> void:
+	_load_game()
 	_build_interface()
 	_refresh()
+
+func _process(delta: float) -> void:
+	production_tick += delta
+	if production_tick >= 10.0:
+		production_tick = 0.0
+		_collect_production(10)
+		_save_game()
+
+func _collect_production(seconds: int) -> void:
+	gold += int(building_levels.get("Gold Mine", 1)) * 5 * seconds / 10
+	wood += int(building_levels.get("Wood Camp", 1)) * 4 * seconds / 10
+	food += 3 * seconds / 10
+	_refresh()
+
+func _save_game() -> void:
+	var config := ConfigFile.new()
+	config.set_value("village", "gold", gold)
+	config.set_value("village", "wood", wood)
+	config.set_value("village", "stone", stone)
+	config.set_value("village", "food", food)
+	config.set_value("village", "troops", troops)
+	config.set_value("village", "town_hall_level", town_hall_level)
+	config.set_value("village", "building_levels", building_levels)
+	config.set_value("village", "saved_at", int(Time.get_unix_time_from_system()))
+	config.save(save_path)
+
+func _load_game() -> void:
+	var config := ConfigFile.new()
+	if config.load(save_path) != OK:
+		return
+	gold = int(config.get_value("village", "gold", gold))
+	wood = int(config.get_value("village", "wood", wood))
+	stone = int(config.get_value("village", "stone", stone))
+	food = int(config.get_value("village", "food", food))
+	troops = int(config.get_value("village", "troops", troops))
+	town_hall_level = int(config.get_value("village", "town_hall_level", town_hall_level))
+	building_levels = config.get_value("village", "building_levels", building_levels)
+	last_save_time = int(config.get_value("village", "saved_at", Time.get_unix_time_from_system()))
+	var away_seconds := clampi(int(Time.get_unix_time_from_system()) - last_save_time, 0, 28800)
+	if away_seconds > 0:
+		gold += int(building_levels.get("Gold Mine", 1)) * 5 * away_seconds / 10
+		wood += int(building_levels.get("Wood Camp", 1)) * 4 * away_seconds / 10
+		food += 3 * away_seconds / 10
 
 func _build_interface() -> void:
 	var background := ColorRect.new()
@@ -148,6 +195,7 @@ func _upgrade_building(building: String) -> void:
 	wood -= cost_wood
 	building_levels[building] += 1
 	status_label.text = "%s upgraded to level %d!" % [building, building_levels[building]]
+	_save_game()
 	_refresh()
 
 func _train_troops() -> void:
@@ -157,6 +205,7 @@ func _train_troops() -> void:
 	food -= 120
 	troops += 5
 	status_label.text = "Five warriors joined your army."
+	_save_game()
 	_refresh()
 
 func _start_battle() -> void:
@@ -167,6 +216,7 @@ func _start_battle() -> void:
 	gold += 90
 	food += 35
 	status_label.text = "Training battle complete! You earned 90 gold and 35 food. (Prototype battle)"
+	_save_game()
 	_refresh()
 
 func _add_map_tile(parent: GridContainer, emoji: String, building: String, detail: String) -> void:
