@@ -5,7 +5,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 ## Current prototype
 - Village overview with Town Hall, Gold Mine, Wood Camp, Barracks, Archer Tower and Farm.
 - Gold, wood, stone and food resource counters.
-- Build offline village Walls (80 wood + 30 stone) and Traps (100 wood + 60 gold), then tap an empty village tile to place them. Placed wall/trap coordinates and remaining ready inventory are saved locally; occupied building/defense tiles cannot be reused. Launch **TEST VILLAGE DEFENSE** for a separate 5×5 offline simulation: four raiders advance toward the HQ, walls redirect/block their route, traps deal one-use damage, and the Archer Tower automatically targets the nearest raider. Turn-by-turn results show remaining raiders, HQ health and breaches.
+- Build offline village Walls (80 wood + 30 stone) and Traps (100 wood + 60 gold), then tap an empty village tile to place them. Placed wall/trap coordinates and remaining ready inventory are saved locally; occupied building/defense tiles cannot be reused. Wall and trap upgrades persist through level 5: stronger walls reduce breach damage and stronger traps deal more one-use damage. **TEST VILLAGE DEFENSE** launches a 5×5, three-wave offline simulation with increasing enemy counts and HP. Raiders use obstacle-aware shortest-step movement, avoid occupied cells, trigger traps, and attack the HQ or nearby Archer Tower. The tower automatically targets the nearest raider.
 - Building upgrades with resource costs and real-time upgrade timers.
 - A 3×3 touch-friendly village grid with movable buildings and occupied-tile protection.
 - Three troop classes: Swordsman, Archer and Giant, with different training costs and combat strength.
@@ -13,7 +13,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - Recruit a unique Guardian hero with village resources, upgrade the hero up to level 5, and deploy the hero once per raid. The Guardian has level-scaled HP and damage; the one-use Rally skill restores 35% HP to all deployed troops.
 - Prepare and store offline Healing and Fireball spells using village resources. Each spell can be used once per raid: Healing restores up to 40% HP to all deployed troops; Fireball deals 45 damage to each enemy defender and 35 damage to the defense tower. Spell inventory persists locally.
 - Ten-stage offline campaign with locally saved progress. Clear a stage to unlock the next; enemy defender count, HP, tower strength, HQ HP and incoming damage scale upward. Higher stages grant larger resource rewards, and unlocked stages can be replayed.
-- Local save data for resources, army, building levels, positions and upgrade timers.
+- Local save data for resources, army, building levels, positions and upgrade timers, plus defense upgrade levels, HQ/tower damage and the latest ten defense results.
 - Passive resource production and capped offline production (up to 8 hours).
 - A 5×5 tactical offline raid board with enemy HQ and a destructible defense tower, both with hit points.
 - Select Swordsmen, Archers or Giants and deploy them on the bottom two rows.
@@ -25,6 +25,21 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - AI defense strength scales with Town Hall and Archer Tower levels, with randomized variation.
 - Raid target focus controls let the player choose Auto, Defenders, Tower or HQ before advancing turns. HQ focus still destroys the tower first because it blocks access to the HQ.
 - Enemy troops now defend each raid: an Archer and a Swordsman appear in the upper battlefield with separate HP bars. Enemy Swordsmen advance toward the nearest player troop and attack at close range; enemy Archers approach until they can shoot from up to two tiles away. Both avoid the HQ, tower and occupied tiles, and their moves receive a short animation. Player Archers can attack defenders from two tiles away; Swordsmen and Giants attack adjacent defenders. Defeated defenders are removed and counted in the raid report.
+
+## Village defense progression
+- Defend against three consecutive waves. Each new wave increases raider count and hit points; clearing all waves grants gold, wood and food based on the result.
+- Walls obstruct raider routes; traps are consumed when triggered. The Archer Tower fires once per turn at the nearest raider. Raiders that reach the HQ damage it; raiders adjacent to the Archer Tower damage that building.
+- Wall and Trap upgrades can each reach level 5. Wall upgrades reduce incoming HQ breach damage; Trap upgrades increase trap damage.
+- HQ and Archer Tower damage persists locally between sessions. Use **Repair Village** to restore both buildings for a resource cost. The last ten victories/defeats are available through **DEFENSE HISTORY**.
+- The defense board reports wave, turn, remaining raiders, HQ health and breaches. A successful three-wave defense pays a resource reward; defeat is recorded without granting victory rewards.
+
+## Android export preparation
+1. Open the project in Godot 4 and confirm the project runs in the editor.
+2. Install the matching Godot Android export templates.
+3. Configure Android SDK and JDK paths in Editor Settings, then install the Android build template when prompted.
+4. Add an Android export preset, set the package identifier and app icon, and configure signing for release builds.
+5. Export a debug APK and install it on a physical Android device. Test portrait/landscape layout, touch controls, save/load, offline production and multi-wave defense.
+6. Create a signed release APK only after the debug build passes device testing.
 
 ## Offline design
 Core gameplay does not require an account, internet connection, matchmaking or a remote server. Save data is stored locally in Godot's user:// storage. Cloud sync and online multiplayer are not part of the current plan.
@@ -39,4 +54,4 @@ Core gameplay does not require an account, internet connection, matchmaking or a
 This repository currently contains Godot source code, **not a built APK**. Android export requires Godot Android export templates and the Android SDK/JDK configured in the editor.
 
 ## Development status
-The raid now includes turn-based lane movement, hit-point-based siege attacks and basic enemy troop defense. Enemy defenders now use simple turn-based movement and range-based attacks; advanced pathfinding, coordinated formations and deeper combat animations remain future milestones. The code changes have not yet been run in the Godot editor or tested on a physical Android device.
+The raid now includes turn-based lane movement, hit-point-based siege attacks and basic enemy troop defense. Village defense now has three waves, obstacle-aware movement, persistent HQ/tower damage, repair costs, upgradeable walls/traps, victory rewards and a ten-entry history. The source has been updated for Android export preparation, but no APK has been exported. These changes have not yet been run in the Godot editor or tested on a physical Android device; verify GDScript parsing and gameplay in Godot 4 before release.
