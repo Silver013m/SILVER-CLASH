@@ -16,6 +16,7 @@ var town_hall_level := 1
 var building_levels := {"Town Hall": 1, "Gold Mine": 1, "Wood Camp": 1, "Barracks": 1, "Archer Tower": 1, "Farm": 1}
 var troops := 0
 var army := {"Swordsman": 0, "Archer": 0, "Giant": 0}
+var troop_levels := {"Swordsman": 1, "Archer": 1, "Giant": 1}
 var save_path := "user://silver_clash_save.cfg"
 var production_tick := 0.0
 var last_save_time := 0
@@ -68,6 +69,7 @@ func _save_game() -> void:
 	config.set_value("village", "food", food)
 	config.set_value("village", "troops", troops)
 	config.set_value("village", "army", army)
+	config.set_value("village", "troop_levels", troop_levels)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
 	config.set_value("village", "placement_positions", placement_positions)
@@ -85,6 +87,9 @@ func _load_game() -> void:
 	food = int(config.get_value("village", "food", food))
 	troops = int(config.get_value("village", "troops", troops))
 	army = config.get_value("village", "army", {"Swordsman": troops, "Archer": 0, "Giant": 0})
+	troop_levels = config.get_value("village", "troop_levels", troop_levels)
+	for unit in ["Swordsman", "Archer", "Giant"]:
+		troop_levels[unit] = clampi(int(troop_levels.get(unit, 1)), 1, 5)
 	troops = _army_total()
 	town_hall_level = int(config.get_value("village", "town_hall_level", town_hall_level))
 	building_levels = config.get_value("village", "building_levels", building_levels)
@@ -223,6 +228,44 @@ func _refresh() -> void:
 		buildings_box.add_child(row)
 	var troop_info := _label("Army: Swordsmen %d  |  Archers %d  |  Giants %d" % [int(army.get("Swordsman", 0)), int(army.get("Archer", 0)), int(army.get("Giant", 0))], 13, MUTED)
 	buildings_box.add_child(troop_info)
+	buildings_box.add_child(_label("TROOP TRAINING UPGRADES", 16, GOLD))
+	for unit in ["Swordsman", "Archer", "Giant"]:
+		var troop_row := HBoxContainer.new()
+		var troop_label := _label("%s Lv.%d" % [unit, int(troop_levels.get(unit, 1))], 14, TEXT)
+		troop_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		troop_row.add_child(troop_label)
+		var troop_upgrade := _button("Improve")
+		troop_upgrade.disabled = int(troop_levels.get(unit, 1)) >= 5
+		troop_upgrade.pressed.connect(_upgrade_troop.bind(unit))
+		troop_row.add_child(troop_upgrade)
+		buildings_box.add_child(troop_row)
+
+func _upgrade_troop(unit: String) -> void:
+	var level := int(troop_levels.get(unit, 1))
+	if level >= 5:
+		status_label.text = "%s has reached the maximum level." % unit
+		return
+	var cost_gold := 120 * level
+	var cost_wood := 80 * level
+	var cost_food := 50 * level
+	if gold < cost_gold or wood < cost_wood or food < cost_food:
+		status_label.text = "Not enough resources. Need %d gold, %d wood and %d food." % [cost_gold, cost_wood, cost_food]
+		return
+	gold -= cost_gold
+	wood -= cost_wood
+	food -= cost_food
+	troop_levels[unit] = level + 1
+	status_label.text = "%s upgraded to level %d: +15%% HP and +20%% damage." % [unit, level + 1]
+	_save_game()
+	_refresh()
+
+func _troop_max_hp(unit: String) -> int:
+	var base_hp := int({"Swordsman": 80, "Archer": 55, "Giant": 160}.get(unit, 70))
+	return int(round(float(base_hp) * (1.0 + 0.15 * (int(troop_levels.get(unit, 1)) - 1))))
+
+func _troop_damage(unit: String) -> int:
+	var base_damage := int({"Swordsman": 24, "Archer": 18, "Giant": 55}.get(unit, 12))
+	return int(round(float(base_damage) * (1.0 + 0.20 * (int(troop_levels.get(unit, 1)) - 1))))
 
 func _upgrade_building(building: String) -> void:
 	if upgrade_finish_times.has(building):
@@ -429,7 +472,7 @@ func _refresh_battlefield() -> void:
 			elif battle_deployments.has(cell):
 				var unit_name := str(battle_deployments[cell])
 				var unit_hp := int(battle_unit_hp.get(cell, 0))
-				var unit_max_hp := int({"Swordsman": 80, "Archer": 55, "Giant": 160}.get(unit_name, 70))
+				var unit_max_hp := _troop_max_hp(unit_name)
 				tile.text = "%s\n%s %dHP\n%s" % [_unit_icon(unit_name), unit_name, unit_hp, _health_bar(unit_hp, unit_max_hp)]
 				if unit_hp * 3 <= unit_max_hp:
 					tile.add_theme_color_override("font_color", Color("#ff8b82"))
@@ -541,7 +584,7 @@ func _deploy_battle_unit(cell: Vector2i) -> void:
 		status_label.text = "Deployment area is full."
 		return
 	battle_deployments[cell] = battle_selected_unit
-	battle_unit_hp[cell] = int({"Swordsman": 80, "Archer": 55, "Giant": 160}.get(battle_selected_unit, 70))
+	battle_unit_hp[cell] = _troop_max_hp(battle_selected_unit)
 	army[battle_selected_unit] = int(army.get(battle_selected_unit, 0)) - 1
 	troops = _army_total()
 	_refresh_battlefield()
@@ -565,7 +608,7 @@ func _advance_battle_turn() -> void:
 	for cell in battle_deployments.keys():
 		var unit := str(battle_deployments[cell])
 		var next_cell: Vector2i = cell
-		var damage := int({"Swordsman": 24, "Archer": 18, "Giant": 55}.get(unit, 12))
+		var damage := _troop_damage(unit)
 		var attack_range := 2 if unit == "Archer" else 1
 		var defender_target := Vector2i(-1, -1)
 		var nearest_defender_distance := 999
