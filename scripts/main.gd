@@ -22,6 +22,8 @@ var hero_level := 1
 var campaign_stage := 1
 var max_campaign_stage := 1
 var campaign_stage_label: Label
+var defense_walls := 0
+var defense_traps := 0
 var spells := {"Healing": 0, "Fireball": 0}
 var battle_healing_used := false
 var battle_fireball_used := false
@@ -88,6 +90,8 @@ func _save_game() -> void:
 	config.set_value("campaign", "stage", campaign_stage)
 	config.set_value("campaign", "max_stage", max_campaign_stage)
 	config.set_value("village", "spells", spells)
+	config.set_value("defense", "walls", defense_walls)
+	config.set_value("defense", "traps", defense_traps)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
 	config.set_value("village", "placement_positions", placement_positions)
@@ -112,6 +116,8 @@ func _load_game() -> void:
 	max_campaign_stage = clampi(int(config.get_value("campaign", "max_stage", 1)), 1, 10)
 	campaign_stage = mini(campaign_stage, max_campaign_stage)
 	spells = config.get_value("village", "spells", spells)
+	defense_walls = maxi(0, int(config.get_value("defense", "walls", 0)))
+	defense_traps = maxi(0, int(config.get_value("defense", "traps", 0)))
 	for spell_name in ["Healing", "Fireball"]:
 		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
 	for unit in ["Swordsman", "Archer", "Giant"]:
@@ -229,6 +235,20 @@ func _build_interface() -> void:
 	var battle_button := _button("⚔  RAID CAMPAIGN STAGE")
 	battle_button.pressed.connect(_start_battle)
 	army_content.add_child(battle_button)
+
+	var defense_panel := _panel()
+	side.add_child(defense_panel)
+	var defense_content := VBoxContainer.new()
+	defense_content.add_theme_constant_override("separation", 7)
+	defense_panel.add_child(defense_content)
+	defense_content.add_child(_label("VILLAGE DEFENSE", 18, GOLD))
+	defense_content.add_child(_label("Walls: %d  |  Traps: %d" % [defense_walls, defense_traps], 14, MUTED))
+	var wall_button := _button("Build Wall • 80 wood / 30 stone")
+	wall_button.pressed.connect(_build_defense_piece.bind("Wall"))
+	defense_content.add_child(wall_button)
+	var trap_button := _button("Build Trap • 100 wood / 60 gold")
+	trap_button.pressed.connect(_build_defense_piece.bind("Trap"))
+	defense_content.add_child(trap_button)
 
 	status_label = _label("Offline mode ready! Defend your village and raid AI opponents.", 15, GREEN)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -471,6 +491,25 @@ func _army_total() -> int:
 	for unit in ["Swordsman", "Archer", "Giant"]:
 		total += int(army.get(unit, 0))
 	return total
+
+func _build_defense_piece(kind: String) -> void:
+	if kind == "Wall":
+		if wood < 80 or stone < 30:
+			status_label.text = "A Wall costs 80 wood and 30 stone."
+			return
+		wood -= 80
+		stone -= 30
+		defense_walls += 1
+	else:
+		if wood < 100 or gold < 60:
+			status_label.text = "A Trap costs 100 wood and 60 gold."
+			return
+		wood -= 100
+		gold -= 60
+		defense_traps += 1
+	status_label.text = "%s built. Village defenses: %d walls, %d traps." % [kind, defense_walls, defense_traps]
+	_save_game()
+	_refresh()
 
 func _train_unit(unit: String) -> void:
 	var food_cost := {"Swordsman": 30, "Archer": 45, "Giant": 100}
@@ -857,7 +896,8 @@ func _advance_battle_turn() -> void:
 			attack_records.append({"target": Vector2i(2, 1), "unit": unit, "building": "Tower"})
 		elif (battle_target_mode == "Auto" or battle_target_mode == "HQ") and battle_tower_hp <= 0 and cell == Vector2i(2, 1):
 			hq_hit += damage
-			attack_records.append({"target": Vector2i(2, 0), "unit": unit, "building": "HQ"})		else:
+			attack_records.append({"target": Vector2i(2, 0), "unit": unit, "building": "HQ"})
+		else:
 			if cell.y > (2 if battle_tower_hp > 0 else 1):
 				next_cell.y -= 1
 			elif cell.x < 2:
