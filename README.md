@@ -11,6 +11,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - Upgrade Swordsmen, Archers and Giants independently up to level 5. Each level costs gold, wood and food, increases troop HP by 15% and attack damage by 20%, and is saved locally.
 - Recruit a unique Guardian hero with village resources, upgrade the hero up to level 5, and deploy the hero once per raid. The Guardian has level-scaled HP and damage; the one-use Rally skill restores 35% HP to all deployed troops.
 - Prepare and store offline Healing and Fireball spells using village resources. Each spell can be used once per raid: Healing restores up to 40% HP to all deployed troops; Fireball deals 45 damage to each enemy defender and 35 damage to the defense tower. Spell inventory persists locally.
+- Ten-stage offline campaign with locally saved progress. Clear a stage to unlock the next; enemy defender count, HP, tower strength, HQ HP and incoming damage scale upward. Higher stages grant larger resource rewards, and unlocked stages can be replayed.
 - Local save data for resources, army, building levels, positions and upgrade timers.
 - Passive resource production and capped offline production (up to 8 hours).
 - A 5×5 tactical offline raid board with enemy HQ and a destructible defense tower, both with hit points.
