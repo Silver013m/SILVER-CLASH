@@ -18,6 +18,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - Enemy Archer Tower fires back each turn while standing, dealing level-scaled damage to the foremost deployed unit. Compact 10-step health bars show remaining HP for troops, the tower and HQ; troop labels change from normal to warning red as health falls. A short animated arrow projectile now travels from the enemy tower to its selected target when the tower attacks. Troops that change grid cells also receive a brief animated movement marker across the board. Swordsmen, Archers and Giants have different hit points; defeated units are permanently lost, while surviving deployed units return after the raid.
 - End a raid to calculate victory, stars, loot and troop losses; retreat returns deployed troops.
 - AI defense strength scales with Town Hall and Archer Tower levels, with randomized variation.
+- Enemy troops now defend each raid: an Archer and a Swordsman appear in the upper battlefield with separate HP bars. Player Archers can attack defenders from two tiles away; Swordsmen and Giants attack adjacent defenders. Surviving defenders strike the nearest deployed player troop each turn, and defeated defenders are removed and counted in the raid report.
 
 ## Offline design
 Core gameplay does not require an account, internet connection, matchmaking or a remote server. Save data is stored locally in Godot's user:// storage. Cloud sync and online multiplayer are not part of the current plan.
