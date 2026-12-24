@@ -24,6 +24,9 @@ var max_campaign_stage := 1
 var campaign_stage_label: Label
 var defense_walls := 0
 var defense_traps := 0
+var placed_walls: Array[Vector2i] = []
+var placed_traps: Array[Vector2i] = []
+var selected_defense_piece := ""
 var defense_info_label: Label
 var spells := {"Healing": 0, "Fireball": 0}
 var battle_healing_used := false
@@ -93,6 +96,8 @@ func _save_game() -> void:
 	config.set_value("village", "spells", spells)
 	config.set_value("defense", "walls", defense_walls)
 	config.set_value("defense", "traps", defense_traps)
+	config.set_value("defense", "placed_walls", placed_walls)
+	config.set_value("defense", "placed_traps", placed_traps)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
 	config.set_value("village", "placement_positions", placement_positions)
@@ -119,6 +124,8 @@ func _load_game() -> void:
 	spells = config.get_value("village", "spells", spells)
 	defense_walls = maxi(0, int(config.get_value("defense", "walls", 0)))
 	defense_traps = maxi(0, int(config.get_value("defense", "traps", 0)))
+	placed_walls = config.get_value("defense", "placed_walls", [])
+	placed_traps = config.get_value("defense", "placed_traps", [])
 	for spell_name in ["Healing", "Fireball"]:
 		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
 	for unit in ["Swordsman", "Archer", "Giant"]:
@@ -451,6 +458,32 @@ func _select_building_for_placement(building: String) -> void:
 	status_label.text = "Tap an empty map tile to move %s." % building
 
 func _place_building(cell: Vector2i) -> void:
+	if selected_defense_piece != "":
+		for building in placement_positions.keys():
+			if placement_positions[building] == cell:
+				status_label.text = "That tile is occupied by a building."
+				return
+		if placed_walls.has(cell) or placed_traps.has(cell):
+			status_label.text = "That tile already contains a defense."
+			return
+		if selected_defense_piece == "Wall":
+			if defense_walls <= 0:
+				status_label.text = "No wall is ready to place."
+				return
+			placed_walls.append(cell)
+			defense_walls -= 1
+		else:
+			if defense_traps <= 0:
+				status_label.text = "No trap is ready to place."
+				return
+			placed_traps.append(cell)
+			defense_traps -= 1
+		status_label.text = "%s placed at tile %d, %d." % [selected_defense_piece, cell.x + 1, cell.y + 1]
+		selected_defense_piece = ""
+		_save_game()
+		_refresh_map()
+		_refresh()
+		return
 	if selected_building == "":
 		status_label.text = "Choose Move beside a building first."
 		return
@@ -481,12 +514,18 @@ func _refresh_map() -> void:
 					break
 			var tile := _button("")
 			tile.custom_minimum_size = Vector2(0, 92)
-			if occupant == "":
-				tile.text = "+\nEmpty"
-				tile.add_theme_color_override("font_color", MUTED)
-			else:
+			if occupant != "":
 				tile.text = "%s\n%s Lv.%d" % [icons[occupant], occupant, int(building_levels.get(occupant, 1))]
 				tile.add_theme_color_override("font_color", TEXT)
+			elif placed_walls.has(cell):
+				tile.text = "🧱\nWALL"
+				tile.add_theme_color_override("font_color", GOLD)
+			elif placed_traps.has(cell):
+				tile.text = "⚠\nTRAP"
+				tile.add_theme_color_override("font_color", Color("#ff9b82"))
+			else:
+				tile.text = "+\nEmpty"
+				tile.add_theme_color_override("font_color", MUTED)
 			tile.pressed.connect(_place_building.bind(cell))
 			map_grid.add_child(tile)
 
@@ -511,7 +550,8 @@ func _build_defense_piece(kind: String) -> void:
 		wood -= 100
 		gold -= 60
 		defense_traps += 1
-	status_label.text = "%s built. Village defenses: %d walls, %d traps." % [kind, defense_walls, defense_traps]
+	selected_defense_piece = kind
+	status_label.text = "%s purchased. Tap an empty village tile to place it." % kind
 	_save_game()
 	_refresh()
 
