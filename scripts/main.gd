@@ -60,6 +60,14 @@ var battle_enemy_deployments: Dictionary = {}
 var battle_enemy_hp: Dictionary = {}
 var battle_enemy_kills := 0
 var battle_target_mode := "Auto"
+var defense_overlay: PanelContainer
+var defense_grid: GridContainer
+var defense_report: Label
+var defense_enemy_positions: Array[Vector2i] = []
+var defense_enemy_hp: Array[int] = []
+var defense_hq_hp := 250
+var defense_turn := 0
+var defense_finished := false
 
 func _ready() -> void:
 	_load_game()
@@ -258,6 +266,9 @@ func _build_interface() -> void:
 	var trap_button := _button("Build Trap • 100 wood / 60 gold")
 	trap_button.pressed.connect(_build_defense_piece.bind("Trap"))
 	defense_content.add_child(trap_button)
+	var test_defense_button := _button("🛡 TEST VILLAGE DEFENSE")
+	test_defense_button.pressed.connect(_start_village_defense_test)
+	defense_content.add_child(test_defense_button)
 
 	status_label = _label("Offline mode ready! Defend your village and raid AI opponents.", 15, GREEN)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -554,6 +565,179 @@ func _build_defense_piece(kind: String) -> void:
 	status_label.text = "%s purchased. Tap an empty village tile to place it." % kind
 	_save_game()
 	_refresh()
+
+func _start_village_defense_test() -> void:
+	if defense_overlay != null and is_instance_valid(defense_overlay):
+		defense_overlay.queue_free()
+	defense_enemy_positions.clear()
+	defense_enemy_hp.clear()
+	defense_hq_hp = 250 + (int(building_levels.get("Town Hall", 1)) - 1) * 40
+	defense_turn = 0
+	defense_finished = false
+	var overlay := PanelContainer.new()
+	defense_overlay = overlay
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.offset_left = 24
+	overlay.offset_top = 24
+	overlay.offset_right = -24
+	overlay.offset_bottom = -24
+	overlay.z_index = 80
+	overlay.add_theme_stylebox_override("panel", _style(PANEL_DARK, 16))
+	add_child(overlay)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	overlay.add_child(content)
+	var heading := _label("VILLAGE DEFENSE TEST  •  OFFLINE", 22, GOLD)
+	content.add_child(heading)
+	defense_report = _label("Four raiders are approaching. Press NEXT TURN to simulate the attack.", 14, TEXT)
+	defense_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(defense_report)
+	defense_grid = GridContainer.new()
+	defense_grid.columns = 5
+	defense_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	defense_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	defense_grid.add_theme_constant_override("h_separation", 5)
+	defense_grid.add_theme_constant_override("v_separation", 5)
+	content.add_child(defense_grid)
+	var controls := HBoxContainer.new()
+	content.add_child(controls)
+	var next_turn := _button("NEXT TURN ▶")
+	next_turn.pressed.connect(_advance_village_defense)
+	controls.add_child(next_turn)
+	var close := _button("CLOSE")
+	close.pressed.connect(_close_village_defense_test)
+	controls.add_child(close)
+	for x in [0, 1, 3, 4]:
+		defense_enemy_positions.append(Vector2i(x, 0))
+		defense_enemy_hp.append(60)
+	_refresh_village_defense_board()
+
+
+func _advance_village_defense() -> void:
+	if defense_finished or defense_overlay == null or not is_instance_valid(defense_overlay):
+		return
+	defense_turn += 1
+	var survivors: Array[Vector2i] = []
+	var survivor_hp: Array[int] = []
+	var trap_cells: Array[Vector2i] = []
+	for trap in placed_traps:
+		if trap is Vector2i:
+			trap_cells.append(trap + Vector2i(1, 1))
+	var wall_cells: Array[Vector2i] = []
+	for wall in placed_walls:
+		if wall is Vector2i:
+			wall_cells.append(wall + Vector2i(1, 1))
+	var hq_cell := Vector2i(2, 4)
+	var escaped := 0
+	for i in range(defense_enemy_positions.size()):
+		var enemy := defense_enemy_positions[i]
+		var hp := defense_enemy_hp[i]
+		var forward := enemy + Vector2i(0, 1)
+		if forward == hq_cell:
+			defense_hq_hp -= 18
+			escaped += 1
+			continue
+		if wall_cells.has(forward):
+			var left := enemy + Vector2i(-1, 1)
+			var right := enemy + Vector2i(1, 1)
+			if left.x >= 0 and not wall_cells.has(left) and left != hq_cell:
+				forward = left
+			elif right.x <= 4 and not wall_cells.has(right) and right != hq_cell:
+				forward = right
+			else:
+				forward = enemy
+		if forward.y > 4:
+			forward = enemy
+		if trap_cells.has(forward):
+			hp -= 45
+			trap_cells.erase(forward)
+			var village_trap := Vector2i(forward.x - 1, forward.y - 1)
+			placed_traps.erase(village_trap)
+		if hp > 0:
+			survivors.append(forward)
+			survivor_hp.append(hp)
+	defense_enemy_positions = survivors
+	defense_enemy_hp = survivor_hp
+	var tower_pos: Vector2i = placement_positions.get("Archer Tower", Vector2i(2, 2)) + Vector2i(1, 1)
+	if not defense_enemy_positions.is_empty():
+		var target_index := 0
+		var nearest := 999
+		for i in range(defense_enemy_positions.size()):
+			var distance := absi(tower_pos.x - defense_enemy_positions[i].x) + absi(tower_pos.y - defense_enemy_positions[i].y)
+			if distance < nearest:
+				nearest = distance
+				target_index = i
+		defense_enemy_hp[target_index] -= 24 * int(building_levels.get("Archer Tower", 1))
+		if defense_enemy_hp[target_index] <= 0:
+			defense_enemy_positions.remove_at(target_index)
+			defense_enemy_hp.remove_at(target_index)
+	var report := "Turn %d • Raiders remaining: %d • HQ: %d HP • Breached: %d" % [defense_turn, defense_enemy_positions.size(), maxi(0, defense_hq_hp), escaped]
+	if escaped > 0:
+		report += " • Raiders reached the HQ!"
+	if defense_enemy_positions.is_empty():
+		defense_finished = true
+		report += " • DEFENSE SUCCESS!"
+	elif defense_hq_hp <= 0:
+		defense_finished = true
+		report += " • VILLAGE BREACHED!"
+	defense_report.text = report
+	_save_game()
+	_refresh_map()
+	_refresh()
+	_refresh_village_defense_board()
+
+
+func _refresh_village_defense_board() -> void:
+	if defense_grid == null or not is_instance_valid(defense_grid):
+		return
+	for child in defense_grid.get_children():
+		child.queue_free()
+	var wall_cells: Array[Vector2i] = []
+	var trap_cells: Array[Vector2i] = []
+	for wall in placed_walls:
+		if wall is Vector2i:
+			wall_cells.append(wall + Vector2i(1, 1))
+	for trap in placed_traps:
+		if trap is Vector2i:
+			trap_cells.append(trap + Vector2i(1, 1))
+	var hq_cell := Vector2i(2, 4)
+	var tower_cell: Vector2i = placement_positions.get("Archer Tower", Vector2i(2, 2)) + Vector2i(1, 1)
+	for y in range(5):
+		for x in range(5):
+			var cell := Vector2i(x, y)
+			var tile := PanelContainer.new()
+			tile.custom_minimum_size = Vector2(0, 52)
+			tile.add_theme_stylebox_override("panel", _style(PANEL, 7))
+			var label := _label("", 12, TEXT)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			tile.add_child(label)
+			if cell == hq_cell:
+				label.text = "🏰 HQ\n%d HP" % maxi(0, defense_hq_hp)
+			elif cell == tower_cell:
+				label.text = "🏹 TOWER"
+				label.add_theme_color_override("font_color", GOLD)
+			elif wall_cells.has(cell):
+				label.text = "🧱 WALL"
+			elif trap_cells.has(cell):
+				label.text = "⚠ TRAP"
+				label.add_theme_color_override("font_color", Color("#ff9b82"))
+			else:
+				var enemy_index := defense_enemy_positions.find(cell)
+				if enemy_index >= 0:
+					label.text = "👾 RAID\n%d HP" % defense_enemy_hp[enemy_index]
+					label.add_theme_color_override("font_color", Color("#ff9b82"))
+				else:
+					label.text = "·"
+
+
+func _close_village_defense_test() -> void:
+	if defense_overlay != null and is_instance_valid(defense_overlay):
+		defense_overlay.queue_free()
+	defense_overlay = null
+	defense_grid = null
+	defense_report = null
+
 
 func _train_unit(unit: String) -> void:
 	var food_cost := {"Swordsman": 30, "Archer": 45, "Giant": 100}
