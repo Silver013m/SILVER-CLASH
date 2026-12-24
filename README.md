@@ -33,6 +33,9 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - HQ and Archer Tower damage persists locally between sessions. Use **Repair Village** to restore both buildings for a resource cost. The last ten victories/defeats are available through **DEFENSE HISTORY**.
 - The defense board reports wave, turn, remaining raiders, HQ health and breaches. A successful three-wave defense pays a resource reward; defeat is recorded without granting victory rewards.
 
+## Automated source validation
+- GitHub Actions workflow `.github/workflows/godot-validation.yml` installs Godot 4.4.1 and runs a headless editor import followed by a short headless launch whenever this development branch is updated. Check the repository Actions tab for the result; a workflow file being committed does not itself mean the run passed.
+
 ## Android export preparation
 1. Open the project in Godot 4 and confirm the project runs in the editor.
 2. Install the matching Godot Android export templates.
@@ -54,4 +57,4 @@ Core gameplay does not require an account, internet connection, matchmaking or a
 This repository currently contains Godot source code, **not a built APK**. Android export requires Godot Android export templates and the Android SDK/JDK configured in the editor.
 
 ## Development status
-The raid now includes turn-based lane movement, hit-point-based siege attacks and basic enemy troop defense. Village defense now has three waves, obstacle-aware movement, persistent HQ/tower damage, repair costs, upgradeable walls/traps, victory rewards and a ten-entry history. The source has been updated for Android export preparation, but no APK has been exported. These changes have not yet been run in the Godot editor or tested on a physical Android device; verify GDScript parsing and gameplay in Godot 4 before release.
+The raid now includes turn-based lane movement, hit-point-based siege attacks and basic enemy troop defense. Village defense now has three waves, obstacle-aware movement, persistent HQ/tower damage, repair costs, upgradeable walls/traps, victory rewards and a ten-entry history. The source has been updated for Android export preparation and a GitHub Actions headless validation workflow has been added. No successful CI run has been confirmed yet, no APK has been exported, and the game has not been tested on a physical Android device.
