@@ -24,6 +24,7 @@ var max_campaign_stage := 1
 var campaign_stage_label: Label
 var defense_walls := 0
 var defense_traps := 0
+var defense_info_label: Label
 var spells := {"Healing": 0, "Fireball": 0}
 var battle_healing_used := false
 var battle_fireball_used := false
@@ -242,7 +243,8 @@ func _build_interface() -> void:
 	defense_content.add_theme_constant_override("separation", 7)
 	defense_panel.add_child(defense_content)
 	defense_content.add_child(_label("VILLAGE DEFENSE", 18, GOLD))
-	defense_content.add_child(_label("Walls: %d  |  Traps: %d" % [defense_walls, defense_traps], 14, MUTED))
+	defense_info_label = _label("", 14, MUTED)
+	defense_content.add_child(defense_info_label)
 	var wall_button := _button("Build Wall • 80 wood / 30 stone")
 	wall_button.pressed.connect(_build_defense_piece.bind("Wall"))
 	defense_content.add_child(wall_button)
@@ -258,6 +260,8 @@ func _refresh() -> void:
 	if campaign_stage_label != null:
 		campaign_stage_label.text = "CAMPAIGN: STAGE %d / 10  •  UNLOCKED: %d" % [campaign_stage, max_campaign_stage]
 	resources_label.text = "🪙 %d     🪵 %d     🪨 %d     🌾 %d" % [gold, wood, stone, food]
+	if defense_info_label != null:
+		defense_info_label.text = "Walls: %d  |  Traps: %d" % [defense_walls, defense_traps]
 	if buildings_box == null:
 		return
 	for child in buildings_box.get_children():
