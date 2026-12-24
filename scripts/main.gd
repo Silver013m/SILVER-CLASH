@@ -417,6 +417,35 @@ func _refresh_battlefield() -> void:
 				tile.disabled = true
 			battle_grid.add_child(tile)
 
+func _animate_unit_moves(records: Array[Dictionary]) -> void:
+	if battle_grid == null or battle_overlay == null:
+		return
+	for record in records:
+		var from_cell: Vector2i = record["from"]
+		var to_cell: Vector2i = record["to"]
+		var unit_name := str(record["unit"])
+		if not battle_deployments.has(to_cell) or str(battle_deployments[to_cell]) != unit_name:
+			continue
+		var from_index := from_cell.y * battle_grid.columns + from_cell.x
+		var to_index := to_cell.y * battle_grid.columns + to_cell.x
+		if from_index >= battle_grid.get_child_count() or to_index >= battle_grid.get_child_count():
+			continue
+		var from_tile := battle_grid.get_child(from_index) as Control
+		var to_tile := battle_grid.get_child(to_index) as Control
+		var start_point := battle_overlay.to_local(from_tile.get_global_rect().get_center())
+		var end_point := battle_overlay.to_local(to_tile.get_global_rect().get_center())
+		var mover := Label.new()
+		mover.text = _unit_icon(unit_name)
+		mover.add_theme_font_size_override("font_size", 27)
+		mover.add_theme_color_override("font_color", GOLD)
+		mover.size = Vector2(40, 40)
+		mover.position = start_point - Vector2(20, 20)
+		mover.z_index = 31
+		battle_overlay.add_child(mover)
+		var tween := create_tween()
+		tween.tween_property(mover, "position", end_point - Vector2(20, 20), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_callback(mover.queue_free)
+
 func _play_tower_shot(target_cell: Vector2i) -> void:
 	if battle_grid == null or battle_overlay == null:
 		return
@@ -471,6 +500,7 @@ func _advance_battle_turn() -> void:
 		return
 	var moved: Dictionary = {}
 	var moved_hp: Dictionary = {}
+	var movement_records: Array[Dictionary] = []
 	var tower_hit := 0
 	var hq_hit := 0
 	for cell in battle_deployments.keys():
@@ -492,6 +522,8 @@ func _advance_battle_turn() -> void:
 				next_cell = cell
 		moved[next_cell] = unit
 		moved_hp[next_cell] = int(battle_unit_hp.get(cell, 50))
+		if next_cell != cell:
+			movement_records.append({"from": cell, "to": next_cell, "unit": unit})
 	battle_deployments = moved
 	battle_unit_hp = moved_hp
 	if tower_hit > 0:
@@ -523,6 +555,7 @@ func _advance_battle_turn() -> void:
 	report += "Tower: %d HP | HQ: %d HP | Fallen troops: %d" % [battle_tower_hp, battle_hq_hp, battle_casualties]
 	battle_status_label.text = report
 	_refresh_battlefield()
+	_animate_unit_moves(movement_records)
 
 
 func _resolve_battle() -> void:
