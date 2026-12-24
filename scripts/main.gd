@@ -673,10 +673,10 @@ func _refresh_battlefield() -> void:
 			var tile := _button("")
 			tile.custom_minimum_size = Vector2(0, 76)
 			if cell == Vector2i(2, 0) and battle_hq_hp > 0:
-				tile.text = "🏰\nHQ %d HP\n%s" % [battle_hq_hp, _health_bar(battle_hq_hp, 220 + town_hall_level * 45)]
+				tile.text = "🏰\nHQ %d HP\n%s" % [battle_hq_hp, _health_bar(battle_hq_hp, 220 + town_hall_level * 45 + (battle_stage - 1) * 35)]
 				tile.disabled = true
 			elif cell == Vector2i(2, 1) and battle_tower_hp > 0:
-				tile.text = "🏹\nTower %d HP\n%s" % [battle_tower_hp, _health_bar(battle_tower_hp, 100 + int(building_levels.get("Archer Tower", 1)) * 25)]
+				tile.text = "🏹\nTower %d HP\n%s" % [battle_tower_hp, _health_bar(battle_tower_hp, 100 + int(building_levels.get("Archer Tower", 1)) * 25 + (battle_stage - 1) * 18)]
 				tile.disabled = true
 			elif battle_enemy_deployments.has(cell):
 				var enemy_name := str(battle_enemy_deployments[cell])
@@ -1039,6 +1039,7 @@ func _resolve_battle() -> void:
 		deployed_counts[unit] = int(deployed_counts.get(unit, 0)) + 1
 		attack_power += int({"Swordsman": 12, "Archer": 10, "Giant": 32, "Guardian": 38}.get(unit, 0))
 	var victory := battle_hq_hp <= 0
+	var unlocked_next_stage := false
 	if victory:
 		var stars := 1
 		if battle_tower_hp <= 0:
@@ -1052,8 +1053,10 @@ func _resolve_battle() -> void:
 		food += 20 + battle_stage * 3
 		if battle_stage >= max_campaign_stage and max_campaign_stage < 10:
 			max_campaign_stage += 1
-		campaign_stage = mini(10, max_campaign_stage)
-		status_label.text = "CAMPAIGN VICTORY! Stage %d cleared • %d stars | Defenders %d | Fallen %d | Loot %d gold, %d wood. Next stage unlocked!" % [battle_stage, stars, battle_enemy_kills, battle_casualties, gold_loot, wood_loot]
+			unlocked_next_stage = true
+		campaign_stage = max_campaign_stage if unlocked_next_stage else battle_stage
+		var unlock_message := " Next stage unlocked!" if unlocked_next_stage else " Replay cleared; choose any unlocked stage."
+		status_label.text = "CAMPAIGN VICTORY! Stage %d cleared • %d stars | Defenders %d | Fallen %d | Loot %d gold, %d wood.%s" % [battle_stage, stars, battle_enemy_kills, battle_casualties, gold_loot, wood_loot, unlock_message]
 	else:
 		status_label.text = "RAID ENDED. Defenders defeated %d | Tower %d HP | HQ %d HP | Fallen %d." % [battle_enemy_kills, battle_tower_hp, battle_hq_hp, battle_casualties]
 	for unit in battle_deployments.values():
