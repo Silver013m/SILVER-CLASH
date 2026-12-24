@@ -33,4 +33,4 @@ Core gameplay does not require an account, internet connection, matchmaking or a
 This repository currently contains Godot source code, **not a built APK**. Android export requires Godot Android export templates and the Android SDK/JDK configured in the editor.
 
 ## Development status
-The raid now includes turn-based lane movement and hit-point-based siege attacks. Movement is a simple grid/lane simulation; animated combat, free-form pathfinding and enemy troop behavior are still future milestones. The code changes have not yet been run in the Godot editor or tested on a physical Android device.
+The raid now includes turn-based lane movement, hit-point-based siege attacks and basic enemy troop defense. Enemy defenders currently hold fixed positions and attack the nearest deployed troop; advanced enemy movement, free-form pathfinding and deeper combat animations remain future milestones. The code changes have not yet been run in the Godot editor or tested on a physical Android device.
