@@ -8,6 +8,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - Building upgrades with resource costs and real-time upgrade timers.
 - A 3×3 touch-friendly village grid with movable buildings and occupied-tile protection.
 - Three troop classes: Swordsman, Archer and Giant, with different training costs and combat strength.
+- Upgrade Swordsmen, Archers and Giants independently up to level 5. Each level costs gold, wood and food, increases troop HP by 15% and attack damage by 20%, and is saved locally.
 - Local save data for resources, army, building levels, positions and upgrade timers.
 - Passive resource production and capped offline production (up to 8 hours).
 - A 5×5 tactical offline raid board with enemy HQ and a destructible defense tower, both with hit points.
