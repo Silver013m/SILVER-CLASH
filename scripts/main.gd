@@ -571,7 +571,7 @@ func _play_siege_impact(target_cell: Vector2i, unit_name: String, building_name:
 		return
 	var target_tile := battle_grid.get_child(target_index) as Control
 	var impact := Label.new()
-	impact.text = "✦"
+	impact.text = "💥" if building_name == "HQ" else ("⚔" if unit_name == "Swordsman" else "✦")
 	impact.add_theme_font_size_override("font_size", 38)
 	impact.add_theme_color_override("font_color", Color("#ffcf72"))
 	impact.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
