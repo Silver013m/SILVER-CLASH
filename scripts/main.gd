@@ -19,6 +19,9 @@ var army := {"Swordsman": 0, "Archer": 0, "Giant": 0}
 var troop_levels := {"Swordsman": 1, "Archer": 1, "Giant": 1}
 var hero_unlocked := false
 var hero_level := 1
+var campaign_stage := 1
+var max_campaign_stage := 1
+var campaign_stage_label: Label
 var spells := {"Healing": 0, "Fireball": 0}
 var battle_healing_used := false
 var battle_fireball_used := false
@@ -39,6 +42,7 @@ var battle_grid: GridContainer
 var battle_selected_unit := "Swordsman"
 var battle_deployments: Dictionary = {}
 var battle_enemy_power := 0
+var battle_stage := 1
 var battle_tower_hp := 100
 var battle_hq_hp := 220
 var battle_status_label: Label
@@ -81,6 +85,8 @@ func _save_game() -> void:
 	config.set_value("village", "troop_levels", troop_levels)
 	config.set_value("village", "hero_unlocked", hero_unlocked)
 	config.set_value("village", "hero_level", hero_level)
+	config.set_value("campaign", "stage", campaign_stage)
+	config.set_value("campaign", "max_stage", max_campaign_stage)
 	config.set_value("village", "spells", spells)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
@@ -102,6 +108,9 @@ func _load_game() -> void:
 	troop_levels = config.get_value("village", "troop_levels", troop_levels)
 	hero_unlocked = bool(config.get_value("village", "hero_unlocked", hero_unlocked))
 	hero_level = clampi(int(config.get_value("village", "hero_level", hero_level)), 1, 5)
+	campaign_stage = clampi(int(config.get_value("campaign", "stage", 1)), 1, 10)
+	max_campaign_stage = clampi(int(config.get_value("campaign", "max_stage", 1)), 1, 10)
+	campaign_stage = mini(campaign_stage, max_campaign_stage)
 	spells = config.get_value("village", "spells", spells)
 	for spell_name in ["Healing", "Fireball"]:
 		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
@@ -209,7 +218,15 @@ func _build_interface() -> void:
 	var train_giant := _button("Train Giant  •  100 food + 20 gold")
 	train_giant.pressed.connect(_train_unit.bind("Giant"))
 	army_content.add_child(train_giant)
-	var battle_button := _button("⚔  RAID AI VILLAGE")
+	campaign_stage_label = _label("", 15, GOLD)
+	army_content.add_child(campaign_stage_label)
+	var previous_stage := _button("◀ PREVIOUS STAGE")
+	previous_stage.pressed.connect(_change_campaign_stage.bind(-1))
+	army_content.add_child(previous_stage)
+	var next_stage := _button("NEXT STAGE ▶")
+	next_stage.pressed.connect(_change_campaign_stage.bind(1))
+	army_content.add_child(next_stage)
+	var battle_button := _button("⚔  RAID CAMPAIGN STAGE")
 	battle_button.pressed.connect(_start_battle)
 	army_content.add_child(battle_button)
 
@@ -218,6 +235,8 @@ func _build_interface() -> void:
 	side.add_child(status_label)
 
 func _refresh() -> void:
+	if campaign_stage_label != null:
+		campaign_stage_label.text = "CAMPAIGN: STAGE %d / 10  •  UNLOCKED: %d" % [campaign_stage, max_campaign_stage]
 	resources_label.text = "🪙 %d     🪵 %d     🪨 %d     🌾 %d" % [gold, wood, stone, food]
 	if buildings_box == null:
 		return
@@ -467,6 +486,12 @@ func _train_unit(unit: String) -> void:
 	_save_game()
 	_refresh()
 
+func _change_campaign_stage(direction: int) -> void:
+	campaign_stage = clampi(campaign_stage + direction, 1, max_campaign_stage)
+	status_label.text = "Selected campaign stage %d." % campaign_stage
+	_save_game()
+	_refresh()
+
 func _start_battle() -> void:
 	if _army_total() <= 0:
 		status_label.text = "Train at least one unit before a raid."
@@ -478,8 +503,18 @@ func _open_battlefield() -> void:
 		battle_overlay.queue_free()
 	battle_deployments.clear()
 	battle_unit_hp.clear()
-	battle_enemy_deployments = {Vector2i(0, 1): "Archer", Vector2i(4, 1): "Swordsman"}
-	battle_enemy_hp = {Vector2i(0, 1): 55, Vector2i(4, 1): 80}
+	battle_stage = campaign_stage
+	var enemy_cells := [Vector2i(0, 1), Vector2i(4, 1), Vector2i(1, 1), Vector2i(3, 1), Vector2i(0, 0), Vector2i(4, 0)]
+	var enemy_names := ["Archer", "Swordsman", "Archer", "Swordsman", "Archer", "Swordsman"]
+	battle_enemy_deployments.clear()
+	battle_enemy_hp.clear()
+	var defender_count := mini(6, 2 + int((battle_stage - 1) / 2))
+	for enemy_index in range(defender_count):
+		var enemy_cell: Vector2i = enemy_cells[enemy_index]
+		var enemy_name: String = enemy_names[enemy_index]
+		battle_enemy_deployments[enemy_cell] = enemy_name
+		var base_enemy_hp := 55 if enemy_name == "Archer" else 80
+		battle_enemy_hp[enemy_cell] = base_enemy_hp + (battle_stage - 1) * 8
 	battle_enemy_kills = 0
 	battle_casualties = 0
 	battle_selected_unit = "Swordsman"
@@ -489,9 +524,9 @@ func _open_battlefield() -> void:
 	battle_fireball_used = false
 	battle_hero_deployed = false
 	var defense_level := int(building_levels.get("Archer Tower", 1))
-	battle_enemy_power = 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
-	battle_tower_hp = 100 + defense_level * 25
-	battle_hq_hp = 220 + town_hall_level * 45
+	battle_enemy_power = 55 + town_hall_level * 14 + defense_level * 18 + (battle_stage - 1) * 22 + randi_range(-8, 12)
+	battle_tower_hp = 100 + defense_level * 25 + (battle_stage - 1) * 18
+	battle_hq_hp = 220 + town_hall_level * 45 + (battle_stage - 1) * 35
 
 	battle_overlay = PanelContainer.new()
 	battle_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -506,7 +541,7 @@ func _open_battlefield() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
 	battle_overlay.add_child(content)
-	content.add_child(_label("AI RAID BATTLEFIELD", 25, GOLD))
+	content.add_child(_label("CAMPAIGN STAGE %d / 10" % battle_stage, 25, GOLD))
 	content.add_child(_label("Enemy base: Town Hall at top, defense tower in the center. Deploy troops on the bottom two rows.", 14, MUTED))
 
 	var selectors := HBoxContainer.new()
@@ -852,7 +887,7 @@ func _advance_battle_turn() -> void:
 				target_cell = candidate
 		var target_unit := str(battle_deployments[target_cell])
 		_play_tower_shot(target_cell)
-		var tower_damage := 12 * int(building_levels.get("Archer Tower", 1))
+		var tower_damage := (10 + battle_stage * 2) * int(building_levels.get("Archer Tower", 1))
 		var remaining_hp := int(battle_unit_hp.get(target_cell, 50)) - tower_damage
 		if remaining_hp <= 0:
 			battle_deployments.erase(target_cell)
@@ -878,7 +913,7 @@ func _advance_battle_turn() -> void:
 		var enemy_range := 2 if enemy_name == "Archer" else 1
 		var enemy_next_cell: Vector2i = enemy_cell
 		if target_cell != Vector2i(-1, -1) and nearest_distance <= enemy_range:
-			var enemy_damage := 10 if enemy_name == "Archer" else 14
+			var enemy_damage := (8 + battle_stage * 2) if enemy_name == "Archer" else (10 + battle_stage * 3)
 			var remaining_hp := int(battle_unit_hp.get(target_cell, 0)) - enemy_damage
 			if remaining_hp <= 0:
 				battle_deployments.erase(target_cell)
@@ -1009,12 +1044,15 @@ func _resolve_battle() -> void:
 			stars = 2
 		if stars == 2 and attack_power >= battle_enemy_power * 1.35:
 			stars = 3
-		var gold_loot := 90 + battle_enemy_power + attack_power / 3
-		var wood_loot := 55 + battle_enemy_power / 2
+		var gold_loot := 90 + battle_enemy_power + attack_power / 3 + battle_stage * 25
+		var wood_loot := 55 + battle_enemy_power / 2 + battle_stage * 15
 		gold += gold_loot
 		wood += wood_loot
-		food += 20
-		status_label.text = "AI RAID WON! %d stars | Enemy defenders defeated %d | Fallen %d | Loot %d gold, %d wood." % [stars, battle_enemy_kills, battle_casualties, gold_loot, wood_loot]
+		food += 20 + battle_stage * 3
+		if battle_stage >= max_campaign_stage and max_campaign_stage < 10:
+			max_campaign_stage += 1
+		campaign_stage = mini(10, max_campaign_stage)
+		status_label.text = "CAMPAIGN VICTORY! Stage %d cleared • %d stars | Defenders %d | Fallen %d | Loot %d gold, %d wood. Next stage unlocked!" % [battle_stage, stars, battle_enemy_kills, battle_casualties, gold_loot, wood_loot]
 	else:
 		status_label.text = "RAID ENDED. Defenders defeated %d | Tower %d HP | HQ %d HP | Fallen %d." % [battle_enemy_kills, battle_tower_hp, battle_hq_hp, battle_casualties]
 	for unit in battle_deployments.values():
