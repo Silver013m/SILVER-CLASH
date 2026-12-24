@@ -10,9 +10,10 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - Three troop classes: Swordsman, Archer and Giant, with different training costs and combat strength.
 - Local save data for resources, army, building levels, positions and upgrade timers.
 - Passive resource production and capped offline production (up to 8 hours).
-- A 5×5 tactical offline raid board with enemy HQ and defense tower markers.
-- Select Swordsmen, Archers or Giants and deploy them on the bottom two rows before attacking.
-- Retreat returns all deployed troops; resolving a raid calculates victory, 1–3 stars, loot and troop losses.
+- A 5×5 tactical offline raid board with enemy HQ and a destructible defense tower, both with hit points.
+- Select Swordsmen, Archers or Giants and deploy them on the bottom two rows.
+- Advance turns to move troops toward the defense tower; units attack it when they reach the front line, then advance toward and attack the HQ after the tower falls.
+- End a raid to calculate victory, stars, loot and troop losses; retreat returns deployed troops.
 - AI defense strength scales with Town Hall and Archer Tower levels, with randomized variation.
 
 ## Offline design
@@ -28,4 +29,4 @@ Core gameplay does not require an account, internet connection, matchmaking or a
 This repository currently contains Godot source code, **not a built APK**. Android export requires Godot Android export templates and the Android SDK/JDK configured in the editor.
 
 ## Development status
-The raid now has a tactical deployment board, but combat resolution is still calculated from deployed troop strength. Individual unit movement, attack animations, pathfinding and destructible defenses remain future milestones. The code changes have not yet been run in the Godot editor or tested on a physical Android device.
+The raid now includes turn-based lane movement and hit-point-based siege attacks. Movement is a simple grid/lane simulation; animated combat, free-form pathfinding, enemy unit behavior and defensive firing are still future milestones. The code changes have not yet been run in the Godot editor or tested on a physical Android device.
