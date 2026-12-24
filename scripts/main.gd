@@ -284,6 +284,21 @@ func _build_interface() -> void:
 	var trap_button := _button("Build Trap • 100 wood / 60 gold")
 	trap_button.pressed.connect(_build_defense_piece.bind("Trap"))
 	defense_content.add_child(trap_button)
+	var wall_upgrade_button := _button("Upgrade Walls • %d wood / %d stone" % [160 * wall_upgrade_level, 70 * wall_upgrade_level])
+	wall_upgrade_button.disabled = wall_upgrade_level >= 5
+	wall_upgrade_button.pressed.connect(_upgrade_village_defense.bind("Wall"))
+	defense_content.add_child(wall_upgrade_button)
+	var trap_upgrade_button := _button("Upgrade Traps • %d gold / %d wood" % [140 * trap_upgrade_level, 120 * trap_upgrade_level])
+	trap_upgrade_button.disabled = trap_upgrade_level >= 5
+	trap_upgrade_button.pressed.connect(_upgrade_village_defense.bind("Trap"))
+	defense_content.add_child(trap_upgrade_button)
+	var repair_button := _button("Repair Village • %d gold / %d wood" % [village_hq_damage * 2 + village_tower_damage, village_hq_damage + village_tower_damage])
+	repair_button.disabled = village_hq_damage == 0 and village_tower_damage == 0
+	repair_button.pressed.connect(_repair_village_defenses)
+	defense_content.add_child(repair_button)
+	var history_button := _button("DEFENSE HISTORY")
+	history_button.pressed.connect(_show_defense_history)
+	defense_content.add_child(history_button)
 	var test_defense_button := _button("🛡 TEST VILLAGE DEFENSE")
 	test_defense_button.pressed.connect(_start_village_defense_test)
 	defense_content.add_child(test_defense_button)
@@ -297,7 +312,7 @@ func _refresh() -> void:
 		campaign_stage_label.text = "CAMPAIGN: STAGE %d / 10  •  UNLOCKED: %d" % [campaign_stage, max_campaign_stage]
 	resources_label.text = "🪙 %d     🪵 %d     🪨 %d     🌾 %d" % [gold, wood, stone, food]
 	if defense_info_label != null:
-		defense_info_label.text = "Ready: %d walls / %d traps | Placed: %d / %d" % [defense_walls, defense_traps, placed_walls.size(), placed_traps.size()]
+		defense_info_label.text = "Ready: %d walls / %d traps | Placed: %d / %d | Wall Lv.%d / Trap Lv.%d | HQ damage %d" % [defense_walls, defense_traps, placed_walls.size(), placed_traps.size(), wall_upgrade_level, trap_upgrade_level, village_hq_damage]
 	if buildings_box == null:
 		return
 	for child in buildings_box.get_children():
