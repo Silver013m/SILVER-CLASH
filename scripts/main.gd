@@ -417,6 +417,30 @@ func _refresh_battlefield() -> void:
 				tile.disabled = true
 			battle_grid.add_child(tile)
 
+func _play_tower_shot(target_cell: Vector2i) -> void:
+	if battle_grid == null or battle_overlay == null:
+		return
+	var tower_index := 1 * battle_grid.columns + 2
+	var target_index := target_cell.y * battle_grid.columns + target_cell.x
+	if tower_index >= battle_grid.get_child_count() or target_index >= battle_grid.get_child_count():
+		return
+	var tower_tile := battle_grid.get_child(tower_index) as Control
+	var target_tile := battle_grid.get_child(target_index) as Control
+	var start_point := battle_overlay.to_local(tower_tile.get_global_rect().get_center())
+	var end_point := battle_overlay.to_local(target_tile.get_global_rect().get_center())
+	var projectile := Label.new()
+	projectile.text = "➶"
+	projectile.add_theme_font_size_override("font_size", 28)
+	projectile.add_theme_color_override("font_color", GOLD)
+	projectile.size = Vector2(32, 32)
+	projectile.position = start_point - Vector2(16, 16)
+	projectile.z_index = 30
+	battle_overlay.add_child(projectile)
+	var tween := create_tween()
+	tween.tween_property(projectile, "position", end_point - Vector2(16, 16), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(projectile, "modulate:a", 0.15, 0.24)
+	tween.tween_callback(projectile.queue_free)
+
 func _health_bar(current: int, maximum: int) -> String:
 	var ratio := clampf(float(current) / float(maximum), 0.0, 1.0) if maximum > 0 else 0.0
 	var filled := roundi(ratio * 10.0)
@@ -485,6 +509,7 @@ func _advance_battle_turn() -> void:
 			if candidate.y < target_cell.y:
 				target_cell = candidate
 		var target_unit := str(battle_deployments[target_cell])
+		_play_tower_shot(target_cell)
 		var tower_damage := 12 * int(building_levels.get("Archer Tower", 1))
 		var remaining_hp := int(battle_unit_hp.get(target_cell, 50)) - tower_damage
 		if remaining_hp <= 0:
