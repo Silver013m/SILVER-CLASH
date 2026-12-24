@@ -1,0 +1,32 @@
+name: Godot project validation
+
+on:
+  push:
+    branches:
+      - siege-damage-system
+  pull_request:
+    branches:
+      - siege-damage-system
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.4.1
+          use-dotnet: false
+
+      - name: Verify Godot version
+        run: godot --version
+
+      - name: Import and parse project
+        run: godot --headless --editor --path . --quit
+
+      - name: Launch project headlessly
+        run: godot --headless --path . --quit-after 5
