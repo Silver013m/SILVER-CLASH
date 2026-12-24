@@ -19,6 +19,9 @@ var army := {"Swordsman": 0, "Archer": 0, "Giant": 0}
 var troop_levels := {"Swordsman": 1, "Archer": 1, "Giant": 1}
 var hero_unlocked := false
 var hero_level := 1
+var spells := {"Healing": 0, "Fireball": 0}
+var battle_healing_used := false
+var battle_fireball_used := false
 var battle_hero_skill_used := false
 var battle_hero_deployed := false
 var save_path := "user://silver_clash_save.cfg"
@@ -76,6 +79,7 @@ func _save_game() -> void:
 	config.set_value("village", "troop_levels", troop_levels)
 	config.set_value("village", "hero_unlocked", hero_unlocked)
 	config.set_value("village", "hero_level", hero_level)
+	config.set_value("village", "spells", spells)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
 	config.set_value("village", "placement_positions", placement_positions)
@@ -96,6 +100,9 @@ func _load_game() -> void:
 	troop_levels = config.get_value("village", "troop_levels", troop_levels)
 	hero_unlocked = bool(config.get_value("village", "hero_unlocked", hero_unlocked))
 	hero_level = clampi(int(config.get_value("village", "hero_level", hero_level)), 1, 5)
+	spells = config.get_value("village", "spells", spells)
+	for spell_name in ["Healing", "Fireball"]:
+		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
 	for unit in ["Swordsman", "Archer", "Giant"]:
 		troop_levels[unit] = clampi(int(troop_levels.get(unit, 1)), 1, 5)
 	troops = _army_total()
@@ -248,6 +255,14 @@ func _refresh() -> void:
 		hero_upgrade.disabled = hero_level >= 5
 		hero_upgrade.pressed.connect(_upgrade_hero)
 		buildings_box.add_child(hero_upgrade)
+	buildings_box.add_child(_label("BATTLE SPELLS", 16, GOLD))
+	buildings_box.add_child(_label("Healing: %d  |  Fireball: %d" % [int(spells.get("Healing", 0)), int(spells.get("Fireball", 0))], 14, MUTED))
+	var buy_healing := _button("Prepare Healing • 180 gold / 120 food")
+	buy_healing.pressed.connect(_buy_spell.bind("Healing"))
+	buildings_box.add_child(buy_healing)
+	var buy_fireball := _button("Prepare Fireball • 220 gold / 100 wood")
+	buy_fireball.pressed.connect(_buy_spell.bind("Fireball"))
+	buildings_box.add_child(buy_fireball)
 	buildings_box.add_child(_label("TROOP TRAINING UPGRADES", 16, GOLD))
 	for unit in ["Swordsman", "Archer", "Giant"]:
 		var troop_row := HBoxContainer.new()
@@ -312,6 +327,21 @@ func _use_hero_skill() -> void:
 	battle_hero_skill_used = true
 	battle_status_label.text = "Guardian used Rally! All deployed troops recovered 35% HP."
 	_refresh_battlefield()
+
+func _buy_spell(spell_name: String) -> void:
+	var cost_gold := 180 if spell_name == "Healing" else 220
+	var cost_wood := 0 if spell_name == "Healing" else 100
+	var cost_food := 120 if spell_name == "Healing" else 0
+	if gold < cost_gold or wood < cost_wood or food < cost_food:
+		status_label.text = "Not enough resources to prepare %s." % spell_name
+		return
+	gold -= cost_gold
+	wood -= cost_wood
+	food -= cost_food
+	spells[spell_name] = int(spells.get(spell_name, 0)) + 1
+	status_label.text = "%s prepared. Inventory: %d." % [spell_name, int(spells[spell_name])]
+	_save_game()
+	_refresh()
 
 func _upgrade_troop(unit: String) -> void:
 	var level := int(troop_levels.get(unit, 1))
@@ -453,6 +483,8 @@ func _open_battlefield() -> void:
 	battle_selected_unit = "Swordsman"
 	battle_target_mode = "Auto"
 	battle_hero_skill_used = false
+	battle_healing_used = false
+	battle_fireball_used = false
 	battle_hero_deployed = false
 	var defense_level := int(building_levels.get("Archer Tower", 1))
 	battle_enemy_power = 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
@@ -511,6 +543,14 @@ func _open_battlefield() -> void:
 	hero_skill.disabled = not hero_unlocked
 	hero_skill.pressed.connect(_use_hero_skill)
 	actions.add_child(hero_skill)
+	var healing_spell := _button("♥ HEAL (%d)" % int(spells.get("Healing", 0)))
+	healing_spell.disabled = int(spells.get("Healing", 0)) <= 0
+	healing_spell.pressed.connect(_use_battle_spell.bind("Healing"))
+	actions.add_child(healing_spell)
+	var fireball_spell := _button("☄ FIREBALL (%d)" % int(spells.get("Fireball", 0)))
+	fireball_spell.disabled = int(spells.get("Fireball", 0)) <= 0
+	fireball_spell.pressed.connect(_use_battle_spell.bind("Fireball"))
+	actions.add_child(fireball_spell)
 	var resolve := _button("END RAID")
 	resolve.pressed.connect(_resolve_battle)
 	actions.add_child(resolve)
@@ -521,6 +561,57 @@ func _open_battlefield() -> void:
 	battle_status_label = _label("Deploy troops, then press ADVANCE TURN to move and attack.", 14, GREEN)
 	content.add_child(battle_status_label)
 	content.add_child(_label("Select a troop, then tap a tile in the bottom two rows to deploy it.", 14, MUTED))
+
+func _use_battle_spell(spell_name: String) -> void:
+	if spell_name == "Healing":
+		if battle_healing_used:
+			battle_status_label.text = "Healing Spell has already been used this raid."
+			return
+		if battle_deployments.is_empty():
+			battle_status_label.text = "Deploy troops before using Healing Spell."
+			return
+		if int(spells.get("Healing", 0)) <= 0:
+			battle_status_label.text = "No Healing Spell available. Prepare one in your village."
+			return
+		for cell in battle_deployments.keys():
+			var unit_name := str(battle_deployments[cell])
+			var max_hp := _troop_max_hp(unit_name)
+			battle_unit_hp[cell] = mini(max_hp, int(battle_unit_hp.get(cell, 0)) + int(round(max_hp * 0.40)))
+		spells["Healing"] = int(spells["Healing"]) - 1
+		battle_healing_used = true
+		battle_status_label.text = "Healing Spell restored up to 40% HP to all deployed troops."
+	elif spell_name == "Fireball":
+		if battle_fireball_used:
+			battle_status_label.text = "Fireball has already been used this raid."
+			return
+		if int(spells.get("Fireball", 0)) <= 0:
+			battle_status_label.text = "No Fireball available. Prepare one in your village."
+			return
+		if battle_enemy_deployments.is_empty() and battle_tower_hp <= 0:
+			battle_status_label.text = "No valid Fireball targets remain."
+			return
+		var tower_hp_before := battle_tower_hp
+		var hit_count := 0
+		for enemy_cell in battle_enemy_deployments.keys().duplicate():
+			var remaining_hp := int(battle_enemy_hp.get(enemy_cell, 0)) - 45
+			_play_siege_impact(enemy_cell, "Fireball", "Defender")
+			if remaining_hp <= 0:
+				battle_enemy_deployments.erase(enemy_cell)
+				battle_enemy_hp.erase(enemy_cell)
+				battle_enemy_kills += 1
+				hit_count += 1
+			else:
+				battle_enemy_hp[enemy_cell] = remaining_hp
+		if battle_tower_hp > 0:
+			battle_tower_hp = maxi(0, battle_tower_hp - 35)
+			_play_siege_impact(Vector2i(2, 1), "Fireball", "Tower")
+		spells["Fireball"] = int(spells["Fireball"]) - 1
+		battle_fireball_used = true
+		battle_status_label.text = "Fireball dealt 45 damage to defenders (defeated %d) and 35 damage to the tower." % hit_count
+		if tower_hp_before > 0 and battle_tower_hp <= 0:
+			_play_building_destruction(Vector2i(2, 1), "Tower destroyed!")
+	_save_game()
+	_refresh_battlefield()
 
 func _select_battle_unit(unit: String) -> void:
 	battle_selected_unit = unit
