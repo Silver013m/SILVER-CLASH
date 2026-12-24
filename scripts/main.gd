@@ -392,7 +392,7 @@ func _refresh_battlefield() -> void:
 		for x in range(5):
 			var cell := Vector2i(x, y)
 			var tile := _button("")
-			tile.custom_minimum_size = Vector2(0, 58)
+			tile.custom_minimum_size = Vector2(0, 76)
 			if cell == Vector2i(2, 0) and battle_hq_hp > 0:
 				tile.text = "🏰\nHQ %d HP\n%s" % [battle_hq_hp, _health_bar(battle_hq_hp, 220 + town_hall_level * 45)]
 				tile.disabled = true
