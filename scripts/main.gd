@@ -35,12 +35,18 @@ var collection_input: LineEdit
 var email_input: LineEdit
 var password_input: LineEdit
 var player_name_input: LineEdit
+var matchmaking_function_input: LineEdit
+var matchmaking_service: Node
+var matchmaking_status_label: Label
 
 func _ready() -> void:
 	_load_game()
 	appwrite_service = load("res://scripts/appwrite_service.gd").new()
 	add_child(appwrite_service)
 	appwrite_service.completed.connect(_on_appwrite_completed)
+	matchmaking_service = load("res://scripts/matchmaking_service.gd").new()
+	add_child(matchmaking_service)
+	matchmaking_service.completed.connect(_on_matchmaking_completed)
 	_build_interface()
 	_refresh()
 
@@ -234,6 +240,15 @@ func _add_account_panel(parent: VBoxContainer) -> void:
 	var load_button := _button("DOWNLOAD CLOUD SAVE")
 	load_button.pressed.connect(_cloud_load)
 	content.add_child(load_button)
+	content.add_child(_label("ONLINE MATCHMAKING (STAGE 6)", 15, GOLD))
+	matchmaking_function_input = _line_edit("Appwrite Matchmaking Function ID")
+	content.add_child(matchmaking_function_input)
+	var find_opponent_button := _button("FIND ONLINE OPPONENT")
+	find_opponent_button.pressed.connect(_find_online_opponent)
+	content.add_child(find_opponent_button)
+	matchmaking_status_label = _label("Sign in and upload your village save before matchmaking.", 12, MUTED)
+	matchmaking_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(matchmaking_status_label)
 	account_status_label = _label("Appwrite is not configured yet.", 12, MUTED)
 	account_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(account_status_label)
@@ -277,6 +292,21 @@ func _cloud_load() -> void:
 	if not _configure_appwrite():
 		return
 	appwrite_service.load_cloud_save()
+
+func _find_online_opponent() -> void:
+	if not _configure_appwrite():
+		return
+	if appwrite_service.session_secret.is_empty():
+		matchmaking_status_label.text = "Sign in before searching for an opponent."
+		return
+	matchmaking_service.configure(endpoint_input.text, project_input.text.strip_edges(), matchmaking_function_input.text.strip_edges(), appwrite_service.session_secret)
+	matchmaking_status_label.text = "Searching for a nearby village..."
+	matchmaking_service.find_opponent(town_hall_level)
+
+func _on_matchmaking_completed(ok: bool, message: String, opponent: Dictionary) -> void:
+	matchmaking_status_label.text = message
+	if ok and not opponent.is_empty():
+		matchmaking_status_label.text += "\nTown Hall Lv.%d  •  Estimated army: %d" % [int(opponent.get("townHallLevel", 1)), int(opponent.get("power", 0))]
 
 func _make_save_data() -> Dictionary:
 	return {
