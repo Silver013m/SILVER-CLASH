@@ -26,27 +26,9 @@ var map_grid: GridContainer
 var selected_building := ""
 var placement_positions := {"Town Hall": Vector2i(1, 1), "Gold Mine": Vector2i(0, 0), "Wood Camp": Vector2i(2, 0), "Barracks": Vector2i(0, 2), "Archer Tower": Vector2i(2, 2), "Farm": Vector2i(1, 0)}
 var upgrade_finish_times := {}
-var appwrite_service: Node
-var account_status_label: Label
-var endpoint_input: LineEdit
-var project_input: LineEdit
-var database_input: LineEdit
-var collection_input: LineEdit
-var email_input: LineEdit
-var password_input: LineEdit
-var player_name_input: LineEdit
-var matchmaking_function_input: LineEdit
-var matchmaking_service: Node
-var matchmaking_status_label: Label
 
 func _ready() -> void:
 	_load_game()
-	appwrite_service = load("res://scripts/appwrite_service.gd").new()
-	add_child(appwrite_service)
-	appwrite_service.completed.connect(_on_appwrite_completed)
-	matchmaking_service = load("res://scripts/matchmaking_service.gd").new()
-	add_child(matchmaking_service)
-	matchmaking_service.completed.connect(_on_matchmaking_completed)
 	_build_interface()
 	_refresh()
 
@@ -148,7 +130,7 @@ func _build_interface() -> void:
 	village_panel.add_child(village_content)
 	var village_title := _label("YOUR VILLAGE", 24, GOLD)
 	village_content.add_child(village_title)
-	var description := _label("Build your settlement, collect resources and prepare your army.", 15, MUTED)
+	var description := _label("Offline strategy • Build, train and battle AI villages.", 15, MUTED)
 	village_content.add_child(description)
 
 	map_grid = GridContainer.new()
@@ -191,166 +173,13 @@ func _build_interface() -> void:
 	var train_giant := _button("Train Giant  •  100 food + 20 gold")
 	train_giant.pressed.connect(_train_unit.bind("Giant"))
 	army_content.add_child(train_giant)
-	var battle_button := _button("⚔  SIMULATE RAID")
+	var battle_button := _button("⚔  RAID AI VILLAGE")
 	battle_button.pressed.connect(_start_battle)
 	army_content.add_child(battle_button)
 
-	status_label = _label("Welcome, Chief! Your village is ready.", 15, GREEN)
+	status_label = _label("Offline mode ready! Defend your village and raid AI opponents.", 15, GREEN)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(status_label)
-	_add_account_panel(side)
-
-func _add_account_panel(parent: VBoxContainer) -> void:
-	var panel := _panel()
-	parent.add_child(panel)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
-	panel.add_child(content)
-	content.add_child(_label("PLAYER ACCOUNT & CLOUD SAVE", 17, GOLD))
-	endpoint_input = _line_edit("Endpoint (e.g. https://fra.cloud.appwrite.io/v1)")
-	endpoint_input.text = appwrite_service.endpoint if appwrite_service.endpoint != "https://cloud.appwrite.io/v1" else ""
-	content.add_child(endpoint_input)
-	project_input = _line_edit("Appwrite Project ID")
-	project_input.text = appwrite_service.project_id
-	content.add_child(project_input)
-	database_input = _line_edit("Database ID")
-	database_input.text = appwrite_service.database_id
-	content.add_child(database_input)
-	collection_input = _line_edit("Collection ID")
-	collection_input.text = appwrite_service.collection_id
-	content.add_child(collection_input)
-	player_name_input = _line_edit("Player name")
-	player_name_input.text = appwrite_service.player_name
-	content.add_child(player_name_input)
-	email_input = _line_edit("Email")
-	email_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
-	content.add_child(email_input)
-	password_input = _line_edit("Password")
-	password_input.secret = true
-	content.add_child(password_input)
-	var register_button := _button("CREATE ACCOUNT")
-	register_button.pressed.connect(_account_register)
-	content.add_child(register_button)
-	var login_button := _button("SIGN IN")
-	login_button.pressed.connect(_account_login)
-	content.add_child(login_button)
-	var save_button := _button("UPLOAD VILLAGE SAVE")
-	save_button.pressed.connect(_cloud_save)
-	content.add_child(save_button)
-	var load_button := _button("DOWNLOAD CLOUD SAVE")
-	load_button.pressed.connect(_cloud_load)
-	content.add_child(load_button)
-	content.add_child(_label("ONLINE MATCHMAKING (STAGE 6)", 15, GOLD))
-	matchmaking_function_input = _line_edit("Appwrite Matchmaking Function ID")
-	content.add_child(matchmaking_function_input)
-	var find_opponent_button := _button("FIND ONLINE OPPONENT")
-	find_opponent_button.pressed.connect(_find_online_opponent)
-	content.add_child(find_opponent_button)
-	matchmaking_status_label = _label("Sign in and upload your village save before matchmaking.", 12, MUTED)
-	matchmaking_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(matchmaking_status_label)
-	account_status_label = _label("Appwrite is not configured yet.", 12, MUTED)
-	account_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(account_status_label)
-
-func _line_edit(hint: String) -> LineEdit:
-	var field := LineEdit.new()
-	field.placeholder_text = hint
-	field.custom_minimum_size.y = 38
-	return field
-
-func _configure_appwrite() -> bool:
-	appwrite_service.configure(endpoint_input.text, project_input.text.strip_edges(), database_input.text.strip_edges(), collection_input.text.strip_edges())
-	if not appwrite_service.is_configured():
-		account_status_label.text = "Enter endpoint, Project ID, Database ID and Collection ID first."
-		return false
-	return true
-
-func _account_register() -> void:
-	if not _configure_appwrite():
-		return
-	if email_input.text.strip_edges().is_empty() or password_input.text.length() < 8:
-		account_status_label.text = "Enter an email and a password of at least 8 characters."
-		return
-	appwrite_service.register_account(email_input.text, password_input.text, player_name_input.text)
-
-func _account_login() -> void:
-	if not _configure_appwrite():
-		return
-	if email_input.text.strip_edges().is_empty() or password_input.text.is_empty():
-		account_status_label.text = "Enter your email and password."
-		return
-	appwrite_service.player_name = player_name_input.text.strip_edges()
-	appwrite_service.login(email_input.text, password_input.text)
-
-func _cloud_save() -> void:
-	if not _configure_appwrite():
-		return
-	appwrite_service.save_cloud_save(_make_save_data())
-
-func _cloud_load() -> void:
-	if not _configure_appwrite():
-		return
-	appwrite_service.load_cloud_save()
-
-func _find_online_opponent() -> void:
-	if not _configure_appwrite():
-		return
-	if appwrite_service.session_secret.is_empty():
-		matchmaking_status_label.text = "Sign in before searching for an opponent."
-		return
-	matchmaking_service.configure(endpoint_input.text, project_input.text.strip_edges(), matchmaking_function_input.text.strip_edges(), appwrite_service.session_secret)
-	matchmaking_status_label.text = "Searching for a nearby village..."
-	matchmaking_service.find_opponent(town_hall_level)
-
-func _on_matchmaking_completed(ok: bool, message: String, opponent: Dictionary) -> void:
-	matchmaking_status_label.text = message
-	if ok and not opponent.is_empty():
-		matchmaking_status_label.text += "\nTown Hall Lv.%d  •  Estimated army: %d" % [int(opponent.get("townHallLevel", 1)), int(opponent.get("power", 0))]
-
-func _make_save_data() -> Dictionary:
-	return {
-		"gold": gold, "wood": wood, "stone": stone, "food": food,
-		"troops": troops, "army": army, "town_hall_level": town_hall_level,
-		"building_levels": building_levels, "placement_positions": _positions_to_json(),
-		"upgrade_finish_times": upgrade_finish_times,
-		"saved_at": int(Time.get_unix_time_from_system())
-	}
-
-func _positions_to_json() -> Dictionary:
-	var result := {}
-	for building in placement_positions.keys():
-		var cell: Vector2i = placement_positions[building]
-		result[building] = [cell.x, cell.y]
-	return result
-
-func _on_appwrite_completed(ok: bool, message: String, payload: Dictionary) -> void:
-	if account_status_label != null:
-		account_status_label.text = message
-	if not ok:
-		return
-	if message.begins_with("Cloud save loaded") and not payload.is_empty():
-		_apply_cloud_save(payload)
-
-func _apply_cloud_save(data: Dictionary) -> void:
-	gold = int(data.get("gold", gold))
-	wood = int(data.get("wood", wood))
-	stone = int(data.get("stone", stone))
-	food = int(data.get("food", food))
-	army = data.get("army", army)
-	troops = _army_total()
-	town_hall_level = int(data.get("town_hall_level", town_hall_level))
-	building_levels = data.get("building_levels", building_levels)
-	var positions: Dictionary = data.get("placement_positions", {})
-	for building in positions.keys():
-		var pair = positions[building]
-		if pair is Array and pair.size() == 2:
-			placement_positions[building] = Vector2i(int(pair[0]), int(pair[1]))
-	upgrade_finish_times = data.get("upgrade_finish_times", upgrade_finish_times)
-	_save_game()
-	_refresh()
-	_refresh_map()
-	status_label.text = "Cloud village loaded successfully."
 
 func _refresh() -> void:
 	resources_label.text = "🪙 %d     🪵 %d     🪨 %d     🌾 %d" % [gold, wood, stone, food]
