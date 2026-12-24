@@ -26,6 +26,11 @@ var map_grid: GridContainer
 var selected_building := ""
 var placement_positions := {"Town Hall": Vector2i(1, 1), "Gold Mine": Vector2i(0, 0), "Wood Camp": Vector2i(2, 0), "Barracks": Vector2i(0, 2), "Archer Tower": Vector2i(2, 2), "Farm": Vector2i(1, 0)}
 var upgrade_finish_times := {}
+var battle_overlay: PanelContainer
+var battle_grid: GridContainer
+var battle_selected_unit := "Swordsman"
+var battle_deployments: Dictionary = {}
+var battle_enemy_power := 0
 
 func _ready() -> void:
 	_load_game()
@@ -306,44 +311,151 @@ func _train_unit(unit: String) -> void:
 	_refresh()
 
 func _start_battle() -> void:
-	var total := _army_total()
-	if total <= 0:
+	if _army_total() <= 0:
 		status_label.text = "Train at least one unit before a raid."
 		return
+	_open_battlefield()
 
-	# Offline AI village: its strength scales with the player's Town Hall
-	# and defensive building level, with a small random variation.
-	var swordsmen := int(army.get("Swordsman", 0))
-	var archers := int(army.get("Archer", 0))
-	var giants := int(army.get("Giant", 0))
-	var attack_power := swordsmen * 12 + archers * 10 + giants * 32
+func _open_battlefield() -> void:
+	if battle_overlay != null and is_instance_valid(battle_overlay):
+		battle_overlay.queue_free()
+	battle_deployments.clear()
+	battle_selected_unit = "Swordsman"
 	var defense_level := int(building_levels.get("Archer Tower", 1))
-	var enemy_power := 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
-	var victory := attack_power >= enemy_power
-	var losses := 0
-	var stars := 0
+	battle_enemy_power = 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
 
+	battle_overlay = PanelContainer.new()
+	battle_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	battle_overlay.offset_left = 24
+	battle_overlay.offset_top = 24
+	battle_overlay.offset_right = -24
+	battle_overlay.offset_bottom = -24
+	battle_overlay.z_index = 20
+	battle_overlay.add_theme_stylebox_override("panel", _style(PANEL_DARK, 18))
+	add_child(battle_overlay)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	battle_overlay.add_child(content)
+	content.add_child(_label("AI RAID BATTLEFIELD", 25, GOLD))
+	content.add_child(_label("Enemy base: Town Hall at top, defense tower in the center. Deploy troops on the bottom two rows.", 14, MUTED))
+
+	var selectors := HBoxContainer.new()
+	for unit in ["Swordsman", "Archer", "Giant"]:
+		var choose := _button("%s (%d)" % [unit, int(army.get(unit, 0))])
+		choose.pressed.connect(_select_battle_unit.bind(unit))
+		selectors.add_child(choose)
+	content.add_child(selectors)
+
+	battle_grid = GridContainer.new()
+	battle_grid.columns = 5
+	battle_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	battle_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	battle_grid.add_theme_constant_override("h_separation", 6)
+	battle_grid.add_theme_constant_override("v_separation", 6)
+	content.add_child(battle_grid)
+	_refresh_battlefield()
+
+	var actions := HBoxContainer.new()
+	var resolve := _button("⚔  ATTACK")
+	resolve.pressed.connect(_resolve_battle)
+	actions.add_child(resolve)
+	var retreat := _button("RETREAT")
+	retreat.pressed.connect(_close_battlefield)
+	actions.add_child(retreat)
+	content.add_child(actions)
+	content.add_child(_label("Select a troop, then tap a tile in the bottom two rows to deploy it.", 14, GREEN))
+
+func _select_battle_unit(unit: String) -> void:
+	battle_selected_unit = unit
+
+func _refresh_battlefield() -> void:
+	if battle_grid == null:
+		return
+	for child in battle_grid.get_children():
+		child.queue_free()
+	for y in range(5):
+		for x in range(5):
+			var cell := Vector2i(x, y)
+			var tile := _button("")
+			tile.custom_minimum_size = Vector2(0, 58)
+			if cell == Vector2i(2, 0):
+				tile.text = "🏰\nHQ"
+			tile.disabled = true
+		elif cell == Vector2i(2, 1):
+				tile.text = "🏹\nTower"
+				tile.disabled = true
+			elif battle_deployments.has(cell):
+				tile.text = "%s\n%s" % [_unit_icon(str(battle_deployments[cell])), str(battle_deployments[cell])]
+				tile.disabled = true
+			elif y >= 3:
+				tile.text = "＋\nDeploy"
+				tile.pressed.connect(_deploy_battle_unit.bind(cell))
+			else:
+				tile.text = "🌲\nField"
+				tile.disabled = true
+			battle_grid.add_child(tile)
+
+func _unit_icon(unit: String) -> String:
+	return {"Swordsman": "⚔", "Archer": "🏹", "Giant": "🛡"}.get(unit, "•")
+
+func _deploy_battle_unit(cell: Vector2i) -> void:
+	if int(army.get(battle_selected_unit, 0)) <= 0:
+		status_label.text = "No %s available in your army." % battle_selected_unit
+		return
+	if battle_deployments.size() >= 10:
+		status_label.text = "Deployment area is full."
+		return
+	battle_deployments[cell] = battle_selected_unit
+	army[battle_selected_unit] = int(army.get(battle_selected_unit, 0)) - 1
+	troops = _army_total()
+	_refresh_battlefield()
+
+func _resolve_battle() -> void:
+	if battle_deployments.is_empty():
+		status_label.text = "Deploy at least one troop before attacking."
+		return
+	var attack_power := 0
+	var deployed_counts := {"Swordsman": 0, "Archer": 0, "Giant": 0}
+	for unit in battle_deployments.values():
+		deployed_counts[unit] = int(deployed_counts.get(unit, 0)) + 1
+		attack_power += {"Swordsman": 12, "Archer": 10, "Giant": 32}.get(unit, 0)
+	var victory := attack_power >= battle_enemy_power
+	var stars := 0
+	var losses := 0
 	if victory:
 		stars = 1
-		if attack_power >= enemy_power * 1.35:
+		if attack_power >= battle_enemy_power * 1.35:
 			stars = 2
-		if attack_power >= enemy_power * 1.8:
+		if attack_power >= battle_enemy_power * 1.8:
 			stars = 3
-		losses = mini(total, maxi(1, int(round(float(enemy_power) / 70.0))))
-		var gold_loot := 90 + enemy_power + attack_power / 3
-		var wood_loot := 55 + enemy_power / 2
+		losses = mini(battle_deployments.size(), maxi(1, int(round(float(battle_enemy_power) / 70.0))))
+		var gold_loot := 90 + battle_enemy_power + attack_power / 3
+		var wood_loot := 55 + battle_enemy_power / 2
 		gold += gold_loot
 		wood += wood_loot
 		food += 20
-		status_label.text = "AI RAID WON! %d stars | Attack %d vs Defense %d | Lost %d units | Loot: %d gold, %d wood." % [stars, attack_power, enemy_power, losses, gold_loot, wood_loot]
+		status_label.text = "AI RAID WON! %d stars | Power %d/%d | Lost %d | Loot %d gold, %d wood." % [stars, attack_power, battle_enemy_power, losses, gold_loot, wood_loot]
 	else:
-		losses = mini(total, maxi(1, int(ceil(float(enemy_power - attack_power) / 22.0))))
-		status_label.text = "AI DEFENSE HELD! Attack %d vs Defense %d | Lost %d units. Upgrade troops or train more." % [attack_power, enemy_power, losses]
+		losses = mini(battle_deployments.size(), maxi(1, int(ceil(float(battle_enemy_power - attack_power) / 22.0))))
+		status_label.text = "AI DEFENSE HELD! Power %d/%d | Lost %d deployed troops." % [attack_power, battle_enemy_power, losses]
 
-	_lose_units(losses)
+	var remaining_losses := losses
+	for unit in ["Swordsman", "Archer", "Giant"]:
+		var deployed := int(deployed_counts[unit])
+		var lost := mini(deployed, remaining_losses)
+		remaining_losses -= lost
+		army[unit] = int(army.get(unit, 0)) + deployed - lost
 	troops = _army_total()
 	_save_game()
 	_refresh()
+	_close_battlefield()
+
+func _close_battlefield() -> void:
+	if battle_overlay != null and is_instance_valid(battle_overlay):
+		battle_overlay.queue_free()
+	battle_overlay = null
+	battle_grid = null
 
 func _lose_units(amount: int) -> void:
 	var remaining := amount
