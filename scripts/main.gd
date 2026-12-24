@@ -68,6 +68,14 @@ var defense_enemy_hp: Array[int] = []
 var defense_hq_hp := 250
 var defense_turn := 0
 var defense_finished := false
+var defense_wave := 1
+var defense_total_waves := 3
+var defense_history: Array = []
+var wall_upgrade_level := 1
+var trap_upgrade_level := 1
+var village_hq_damage := 0
+var village_tower_damage := 0
+var defense_breaches := 0
 
 func _ready() -> void:
 	_load_game()
@@ -106,6 +114,11 @@ func _save_game() -> void:
 	config.set_value("defense", "traps", defense_traps)
 	config.set_value("defense", "placed_walls", placed_walls)
 	config.set_value("defense", "placed_traps", placed_traps)
+	config.set_value("defense", "wall_upgrade_level", wall_upgrade_level)
+	config.set_value("defense", "trap_upgrade_level", trap_upgrade_level)
+	config.set_value("defense", "history", defense_history)
+	config.set_value("defense", "hq_damage", village_hq_damage)
+	config.set_value("defense", "tower_damage", village_tower_damage)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
 	config.set_value("village", "placement_positions", placement_positions)
@@ -134,6 +147,11 @@ func _load_game() -> void:
 	defense_traps = maxi(0, int(config.get_value("defense", "traps", 0)))
 	placed_walls = config.get_value("defense", "placed_walls", [])
 	placed_traps = config.get_value("defense", "placed_traps", [])
+	wall_upgrade_level = clampi(int(config.get_value("defense", "wall_upgrade_level", 1)), 1, 5)
+	trap_upgrade_level = clampi(int(config.get_value("defense", "trap_upgrade_level", 1)), 1, 5)
+	defense_history = config.get_value("defense", "history", [])
+	village_hq_damage = maxi(0, int(config.get_value("defense", "hq_damage", 0)))
+	village_tower_damage = maxi(0, int(config.get_value("defense", "tower_damage", 0)))
 	for spell_name in ["Healing", "Fireball"]:
 		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
 	for unit in ["Swordsman", "Archer", "Giant"]:
