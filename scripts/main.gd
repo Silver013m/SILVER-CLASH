@@ -394,13 +394,20 @@ func _refresh_battlefield() -> void:
 			var tile := _button("")
 			tile.custom_minimum_size = Vector2(0, 58)
 			if cell == Vector2i(2, 0) and battle_hq_hp > 0:
-				tile.text = "🏰\nHQ %d HP" % battle_hq_hp
+				tile.text = "🏰\nHQ %d HP\n%s" % [battle_hq_hp, _health_bar(battle_hq_hp, 220 + town_hall_level * 45)]
 				tile.disabled = true
 			elif cell == Vector2i(2, 1) and battle_tower_hp > 0:
-				tile.text = "🏹\nTower %d HP" % battle_tower_hp
+				tile.text = "🏹\nTower %d HP\n%s" % [battle_tower_hp, _health_bar(battle_tower_hp, 100 + int(building_levels.get("Archer Tower", 1)) * 25)]
 				tile.disabled = true
 			elif battle_deployments.has(cell):
-				tile.text = "%s\n%s %dHP" % [_unit_icon(str(battle_deployments[cell])), str(battle_deployments[cell]), int(battle_unit_hp.get(cell, 0))]
+				var unit_name := str(battle_deployments[cell])
+				var unit_hp := int(battle_unit_hp.get(cell, 0))
+				var unit_max_hp := int({"Swordsman": 80, "Archer": 55, "Giant": 160}.get(unit_name, 70))
+				tile.text = "%s\n%s %dHP\n%s" % [_unit_icon(unit_name), unit_name, unit_hp, _health_bar(unit_hp, unit_max_hp)]
+				if unit_hp * 3 <= unit_max_hp:
+					tile.add_theme_color_override("font_color", Color("#ff8b82"))
+				elif unit_hp * 3 <= unit_max_hp * 2:
+					tile.add_theme_color_override("font_color", Color("#ffd27a"))
 				tile.disabled = true
 			elif y >= 3:
 				tile.text = "＋\nDeploy"
@@ -409,6 +416,11 @@ func _refresh_battlefield() -> void:
 				tile.text = "🌲\nField"
 				tile.disabled = true
 			battle_grid.add_child(tile)
+
+func _health_bar(current: int, maximum: int) -> String:
+	var ratio := clampf(float(current) / float(maximum), 0.0, 1.0) if maximum > 0 else 0.0
+	var filled := roundi(ratio * 10.0)
+	return "[%s%s]" % ["█".repeat(filled), "░".repeat(10 - filled)]
 
 func _unit_icon(unit: String) -> String:
 	return {"Swordsman": "⚔", "Archer": "🏹", "Giant": "🛡"}.get(unit, "•")
