@@ -31,6 +31,8 @@ var battle_grid: GridContainer
 var battle_selected_unit := "Swordsman"
 var battle_deployments: Dictionary = {}
 var battle_enemy_power := 0
+var battle_tower_hp := 100
+var battle_hq_hp := 220
 
 func _ready() -> void:
 	_load_game()
@@ -323,6 +325,8 @@ func _open_battlefield() -> void:
 	battle_selected_unit = "Swordsman"
 	var defense_level := int(building_levels.get("Archer Tower", 1))
 	battle_enemy_power = 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
+	battle_tower_hp = 100 + defense_level * 25
+	battle_hq_hp = 220 + town_hall_level * 45
 
 	battle_overlay = PanelContainer.new()
 	battle_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -380,10 +384,10 @@ func _refresh_battlefield() -> void:
 			var tile := _button("")
 			tile.custom_minimum_size = Vector2(0, 58)
 			if cell == Vector2i(2, 0):
-				tile.text = "🏰\nHQ"
+				tile.text = "🏰\nHQ %d HP" % battle_hq_hp
 				tile.disabled = true
 			elif cell == Vector2i(2, 1):
-				tile.text = "🏹\nTower"
+				tile.text = "🏹\nTower %d HP" % battle_tower_hp
 				tile.disabled = true
 			elif battle_deployments.has(cell):
 				tile.text = "%s\n%s" % [_unit_icon(str(battle_deployments[cell])), str(battle_deployments[cell])]
@@ -417,17 +421,24 @@ func _resolve_battle() -> void:
 		return
 	var attack_power := 0
 	var deployed_counts := {"Swordsman": 0, "Archer": 0, "Giant": 0}
+	var total_damage := 0
 	for unit in battle_deployments.values():
 		deployed_counts[unit] = int(deployed_counts.get(unit, 0)) + 1
 		attack_power += {"Swordsman": 12, "Archer": 10, "Giant": 32}.get(unit, 0)
-	var victory := attack_power >= battle_enemy_power
+		total_damage += {"Swordsman": 24, "Archer": 18, "Giant": 55}.get(unit, 0)
+	# The tower absorbs damage first; surviving damage reaches the enemy HQ.
+	var tower_damage := mini(battle_tower_hp, total_damage)
+	battle_tower_hp -= tower_damage
+	var spill_damage := total_damage - tower_damage
+	battle_hq_hp = maxi(0, battle_hq_hp - spill_damage)
+	var victory := battle_hq_hp <= 0
 	var stars := 0
 	var losses := 0
 	if victory:
 		stars = 1
-		if attack_power >= battle_enemy_power * 1.35:
+		if battle_tower_hp <= 0:
 			stars = 2
-		if attack_power >= battle_enemy_power * 1.8:
+		if battle_tower_hp <= 0 and attack_power >= battle_enemy_power * 1.35:
 			stars = 3
 		losses = mini(battle_deployments.size(), maxi(1, int(round(float(battle_enemy_power) / 70.0))))
 		var gold_loot := 90 + battle_enemy_power + attack_power / 3
@@ -435,10 +446,10 @@ func _resolve_battle() -> void:
 		gold += gold_loot
 		wood += wood_loot
 		food += 20
-		status_label.text = "AI RAID WON! %d stars | Power %d/%d | Lost %d | Loot %d gold, %d wood." % [stars, attack_power, battle_enemy_power, losses, gold_loot, wood_loot]
+		status_label.text = "AI RAID WON! %d stars | Tower %d HP | HQ destroyed | Lost %d | Loot %d gold, %d wood." % [stars, battle_tower_hp, losses, gold_loot, wood_loot]
 	else:
 		losses = mini(battle_deployments.size(), maxi(1, int(ceil(float(battle_enemy_power - attack_power) / 22.0))))
-		status_label.text = "AI DEFENSE HELD! Power %d/%d | Lost %d deployed troops." % [attack_power, battle_enemy_power, losses]
+		status_label.text = "SIEGE INCOMPLETE! Tower %d HP | HQ %d HP | Lost %d deployed troops." % [battle_tower_hp, battle_hq_hp, losses]
 
 	var remaining_losses := losses
 	for unit in ["Swordsman", "Archer", "Giant"]:
