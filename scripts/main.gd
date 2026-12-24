@@ -629,6 +629,7 @@ func _advance_village_defense() -> void:
 			wall_cells.append(wall + Vector2i(1, 1))
 	var hq_cell := Vector2i(2, 4)
 	var escaped := 0
+	var reserved_cells: Array[Vector2i] = []
 	for i in range(defense_enemy_positions.size()):
 		var enemy := defense_enemy_positions[i]
 		var hp := defense_enemy_hp[i]
@@ -647,6 +648,12 @@ func _advance_village_defense() -> void:
 				forward = right
 			else:
 				forward = enemy
+		if reserved_cells.has(forward):
+			var straight := enemy + Vector2i(0, 1)
+			if straight.y <= 4 and not wall_cells.has(straight) and not reserved_cells.has(straight) and straight != hq_cell:
+				forward = straight
+			else:
+				forward = enemy
 		if forward.y > 4:
 			forward = enemy
 		if trap_cells.has(forward):
@@ -657,6 +664,7 @@ func _advance_village_defense() -> void:
 		if hp > 0:
 			survivors.append(forward)
 			survivor_hp.append(hp)
+			reserved_cells.append(forward)
 	defense_enemy_positions = survivors
 	defense_enemy_hp = survivor_hp
 	var tower_pos: Vector2i = placement_positions.get("Archer Tower", Vector2i(2, 2)) + Vector2i(1, 1)
