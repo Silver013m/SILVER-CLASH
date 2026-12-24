@@ -17,6 +17,10 @@ var building_levels := {"Town Hall": 1, "Gold Mine": 1, "Wood Camp": 1, "Barrack
 var troops := 0
 var army := {"Swordsman": 0, "Archer": 0, "Giant": 0}
 var troop_levels := {"Swordsman": 1, "Archer": 1, "Giant": 1}
+var hero_unlocked := false
+var hero_level := 1
+var battle_hero_skill_used := false
+var battle_hero_deployed := false
 var save_path := "user://silver_clash_save.cfg"
 var production_tick := 0.0
 var last_save_time := 0
@@ -70,6 +74,8 @@ func _save_game() -> void:
 	config.set_value("village", "troops", troops)
 	config.set_value("village", "army", army)
 	config.set_value("village", "troop_levels", troop_levels)
+	config.set_value("village", "hero_unlocked", hero_unlocked)
+	config.set_value("village", "hero_level", hero_level)
 	config.set_value("village", "town_hall_level", town_hall_level)
 	config.set_value("village", "building_levels", building_levels)
 	config.set_value("village", "placement_positions", placement_positions)
@@ -88,6 +94,8 @@ func _load_game() -> void:
 	troops = int(config.get_value("village", "troops", troops))
 	army = config.get_value("village", "army", {"Swordsman": troops, "Archer": 0, "Giant": 0})
 	troop_levels = config.get_value("village", "troop_levels", troop_levels)
+	hero_unlocked = bool(config.get_value("village", "hero_unlocked", hero_unlocked))
+	hero_level = clampi(int(config.get_value("village", "hero_level", hero_level)), 1, 5)
 	for unit in ["Swordsman", "Archer", "Giant"]:
 		troop_levels[unit] = clampi(int(troop_levels.get(unit, 1)), 1, 5)
 	troops = _army_total()
@@ -228,6 +236,18 @@ func _refresh() -> void:
 		buildings_box.add_child(row)
 	var troop_info := _label("Army: Swordsmen %d  |  Archers %d  |  Giants %d" % [int(army.get("Swordsman", 0)), int(army.get("Archer", 0)), int(army.get("Giant", 0))], 13, MUTED)
 	buildings_box.add_child(troop_info)
+	buildings_box.add_child(_label("HERO", 16, GOLD))
+	var hero_info := _label("Guardian Lv.%d — %s" % [hero_level, "Unlocked" if hero_unlocked else "Not recruited"], 14, TEXT)
+	buildings_box.add_child(hero_info)
+	if not hero_unlocked:
+		var recruit_hero := _button("Recruit Guardian • 500 gold / 300 wood / 250 food")
+		recruit_hero.pressed.connect(_recruit_hero)
+		buildings_box.add_child(recruit_hero)
+	else:
+		var hero_upgrade := _button("Upgrade Guardian • %d gold / %d wood / %d food" % [200 * hero_level, 150 * hero_level, 100 * hero_level])
+		hero_upgrade.disabled = hero_level >= 5
+		hero_upgrade.pressed.connect(_upgrade_hero)
+		buildings_box.add_child(hero_upgrade)
 	buildings_box.add_child(_label("TROOP TRAINING UPGRADES", 16, GOLD))
 	for unit in ["Swordsman", "Archer", "Giant"]:
 		var troop_row := HBoxContainer.new()
@@ -239,6 +259,59 @@ func _refresh() -> void:
 		troop_upgrade.pressed.connect(_upgrade_troop.bind(unit))
 		troop_row.add_child(troop_upgrade)
 		buildings_box.add_child(troop_row)
+
+func _recruit_hero() -> void:
+	if hero_unlocked:
+		return
+	if gold < 500 or wood < 300 or food < 250:
+		status_label.text = "Guardian recruitment needs 500 gold, 300 wood and 250 food."
+		return
+	gold -= 500
+	wood -= 300
+	food -= 250
+	hero_unlocked = true
+	hero_level = 1
+	status_label.text = "Guardian recruited! Deploy the hero in your next raid."
+	_save_game()
+	_refresh()
+
+func _upgrade_hero() -> void:
+	if not hero_unlocked or hero_level >= 5:
+		return
+	var cost_gold := 200 * hero_level
+	var cost_wood := 150 * hero_level
+	var cost_food := 100 * hero_level
+	if gold < cost_gold or wood < cost_wood or food < cost_food:
+		status_label.text = "Not enough resources to upgrade the Guardian."
+		return
+	gold -= cost_gold
+	wood -= cost_wood
+	food -= cost_food
+	hero_level += 1
+	status_label.text = "Guardian upgraded to level %d!" % hero_level
+	_save_game()
+	_refresh()
+
+func _hero_max_hp() -> int:
+	return int(round(220.0 * (1.0 + 0.20 * (hero_level - 1))))
+
+func _hero_damage() -> int:
+	return int(round(42.0 * (1.0 + 0.20 * (hero_level - 1))))
+
+func _use_hero_skill() -> void:
+	if battle_hero_skill_used:
+		battle_status_label.text = "Guardian skill has already been used this raid."
+		return
+	if not battle_hero_deployed or not battle_deployments.values().has("Guardian"):
+		battle_status_label.text = "Deploy the Guardian before using the skill."
+		return
+	for cell in battle_deployments.keys():
+		var unit := str(battle_deployments[cell])
+		var max_hp := _hero_max_hp() if unit == "Guardian" else _troop_max_hp(unit)
+		battle_unit_hp[cell] = mini(max_hp, int(battle_unit_hp.get(cell, 0)) + int(max_hp * 0.35))
+	battle_hero_skill_used = true
+	battle_status_label.text = "Guardian used Rally! All deployed troops recovered 35% HP."
+	_refresh_battlefield()
 
 func _upgrade_troop(unit: String) -> void:
 	var level := int(troop_levels.get(unit, 1))
@@ -260,11 +333,11 @@ func _upgrade_troop(unit: String) -> void:
 	_refresh()
 
 func _troop_max_hp(unit: String) -> int:
-	var base_hp := int({"Swordsman": 80, "Archer": 55, "Giant": 160}.get(unit, 70))
+	var base_hp := _hero_max_hp() if unit == "Guardian" else int({"Swordsman": 80, "Archer": 55, "Giant": 160}.get(unit, 70))
 	return int(round(float(base_hp) * (1.0 + 0.15 * (int(troop_levels.get(unit, 1)) - 1))))
 
 func _troop_damage(unit: String) -> int:
-	var base_damage := int({"Swordsman": 24, "Archer": 18, "Giant": 55}.get(unit, 12))
+	var base_damage := _hero_damage() if unit == "Guardian" else int({"Swordsman": 24, "Archer": 18, "Giant": 55}.get(unit, 12))
 	return int(round(float(base_damage) * (1.0 + 0.20 * (int(troop_levels.get(unit, 1)) - 1))))
 
 func _upgrade_building(building: String) -> void:
@@ -379,6 +452,8 @@ func _open_battlefield() -> void:
 	battle_casualties = 0
 	battle_selected_unit = "Swordsman"
 	battle_target_mode = "Auto"
+	battle_hero_skill_used = false
+	battle_hero_deployed = false
 	var defense_level := int(building_levels.get("Archer Tower", 1))
 	battle_enemy_power = 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
 	battle_tower_hp = 100 + defense_level * 25
@@ -405,6 +480,11 @@ func _open_battlefield() -> void:
 		var choose := _button("%s (%d)" % [unit, int(army.get(unit, 0))])
 		choose.pressed.connect(_select_battle_unit.bind(unit))
 		selectors.add_child(choose)
+	if hero_unlocked:
+		var choose_hero := _button("Guardian (Ready)" if not battle_hero_deployed else "Guardian (Deployed)")
+		choose_hero.disabled = battle_hero_deployed
+		choose_hero.pressed.connect(_select_battle_unit.bind("Guardian"))
+		selectors.add_child(choose_hero)
 	content.add_child(selectors)
 
 	var target_controls := HBoxContainer.new()
@@ -427,6 +507,10 @@ func _open_battlefield() -> void:
 	var advance := _button("▶  ADVANCE TURN")
 	advance.pressed.connect(_advance_battle_turn)
 	actions.add_child(advance)
+	var hero_skill := _button("✚ GUARDIAN RALLY")
+	hero_skill.disabled = not hero_unlocked
+	hero_skill.pressed.connect(_use_hero_skill)
+	actions.add_child(hero_skill)
 	var resolve := _button("END RAID")
 	resolve.pressed.connect(_resolve_battle)
 	actions.add_child(resolve)
@@ -472,7 +556,7 @@ func _refresh_battlefield() -> void:
 			elif battle_deployments.has(cell):
 				var unit_name := str(battle_deployments[cell])
 				var unit_hp := int(battle_unit_hp.get(cell, 0))
-				var unit_max_hp := _troop_max_hp(unit_name)
+				var unit_max_hp := _hero_max_hp() if unit_name == "Guardian" else _troop_max_hp(unit_name)
 				tile.text = "%s\n%s %dHP\n%s" % [_unit_icon(unit_name), unit_name, unit_hp, _health_bar(unit_hp, unit_max_hp)]
 				if unit_hp * 3 <= unit_max_hp:
 					tile.add_theme_color_override("font_color", Color("#ff8b82"))
@@ -574,19 +658,26 @@ func _health_bar(current: int, maximum: int) -> String:
 	return "[%s%s]" % ["█".repeat(filled), "░".repeat(10 - filled)]
 
 func _unit_icon(unit: String) -> String:
-	return {"Swordsman": "⚔", "Archer": "🏹", "Giant": "🛡"}.get(unit, "•")
+	return {"Swordsman": "⚔", "Archer": "🏹", "Giant": "🛡", "Guardian": "👑"}.get(unit, "•")
 
 func _deploy_battle_unit(cell: Vector2i) -> void:
-	if int(army.get(battle_selected_unit, 0)) <= 0:
+	if battle_selected_unit == "Guardian":
+		if not hero_unlocked or battle_hero_deployed:
+			status_label.text = "Guardian is not available for deployment."
+			return
+	elif int(army.get(battle_selected_unit, 0)) <= 0:
 		status_label.text = "No %s available in your army." % battle_selected_unit
 		return
 	if battle_deployments.size() >= 10:
 		status_label.text = "Deployment area is full."
 		return
 	battle_deployments[cell] = battle_selected_unit
-	battle_unit_hp[cell] = _troop_max_hp(battle_selected_unit)
-	army[battle_selected_unit] = int(army.get(battle_selected_unit, 0)) - 1
-	troops = _army_total()
+	battle_unit_hp[cell] = _hero_max_hp() if battle_selected_unit == "Guardian" else _troop_max_hp(battle_selected_unit)
+	if battle_selected_unit == "Guardian":
+		battle_hero_deployed = true
+	else:
+		army[battle_selected_unit] = int(army.get(battle_selected_unit, 0)) - 1
+		troops = _army_total()
 	_refresh_battlefield()
 
 func _advance_battle_turn() -> void:
@@ -809,11 +900,11 @@ func _resolve_battle() -> void:
 		status_label.text = "No surviving troops remain. The raid has failed."
 		_close_battlefield()
 		return
-	var deployed_counts := {"Swordsman": 0, "Archer": 0, "Giant": 0}
+	var deployed_counts := {"Swordsman": 0, "Archer": 0, "Giant": 0, "Guardian": 0}
 	var attack_power := 0
 	for unit in battle_deployments.values():
 		deployed_counts[unit] = int(deployed_counts.get(unit, 0)) + 1
-		attack_power += int({"Swordsman": 12, "Archer": 10, "Giant": 32}.get(unit, 0))
+		attack_power += int({"Swordsman": 12, "Archer": 10, "Giant": 32, "Guardian": 38}.get(unit, 0))
 	var victory := battle_hq_hp <= 0
 	if victory:
 		var stars := 1
@@ -830,7 +921,9 @@ func _resolve_battle() -> void:
 	else:
 		status_label.text = "RAID ENDED. Defenders defeated %d | Tower %d HP | HQ %d HP | Fallen %d." % [battle_enemy_kills, battle_tower_hp, battle_hq_hp, battle_casualties]
 	for unit in battle_deployments.values():
-		army[unit] = int(army.get(unit, 0)) + 1
+		if unit != "Guardian":
+			army[unit] = int(army.get(unit, 0)) + 1
+	battle_hero_deployed = false
 	troops = _army_total()
 	battle_deployments.clear()
 	battle_unit_hp.clear()
@@ -842,7 +935,9 @@ func _resolve_battle() -> void:
 func _close_battlefield() -> void:
 	# Retreat returns every deployed unit; only resolving a battle can cause losses.
 	for unit in battle_deployments.values():
-		army[unit] = int(army.get(unit, 0)) + 1
+		if unit != "Guardian":
+			army[unit] = int(army.get(unit, 0)) + 1
+	battle_hero_deployed = false
 	if not battle_deployments.is_empty():
 		troops = _army_total()
 		_save_game()
