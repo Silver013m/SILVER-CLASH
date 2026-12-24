@@ -39,6 +39,7 @@ var battle_casualties := 0
 var battle_enemy_deployments: Dictionary = {}
 var battle_enemy_hp: Dictionary = {}
 var battle_enemy_kills := 0
+var battle_target_mode := "Auto"
 
 func _ready() -> void:
 	_load_game()
@@ -334,6 +335,7 @@ func _open_battlefield() -> void:
 	battle_enemy_kills = 0
 	battle_casualties = 0
 	battle_selected_unit = "Swordsman"
+	battle_target_mode = "Auto"
 	var defense_level := int(building_levels.get("Archer Tower", 1))
 	battle_enemy_power = 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
 	battle_tower_hp = 100 + defense_level * 25
@@ -362,6 +364,13 @@ func _open_battlefield() -> void:
 		selectors.add_child(choose)
 	content.add_child(selectors)
 
+	var target_controls := HBoxContainer.new()
+	for mode in ["Auto", "Defenders", "Tower", "HQ"]:
+		var target_button := _button("Target: %s" % mode)
+		target_button.pressed.connect(_set_battle_target_mode.bind(mode))
+		target_controls.add_child(target_button)
+	content.add_child(target_controls)
+
 	battle_grid = GridContainer.new()
 	battle_grid.columns = 5
 	battle_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -388,6 +397,11 @@ func _open_battlefield() -> void:
 
 func _select_battle_unit(unit: String) -> void:
 	battle_selected_unit = unit
+
+func _set_battle_target_mode(mode: String) -> void:
+	battle_target_mode = mode
+	if battle_status_label != null:
+		battle_status_label.text = "Attack focus changed to %s." % mode
 
 func _refresh_battlefield() -> void:
 	if battle_grid == null:
@@ -555,11 +569,12 @@ func _advance_battle_turn() -> void:
 		var attack_range := 2 if unit == "Archer" else 1
 		var defender_target := Vector2i(-1, -1)
 		var nearest_defender_distance := 999
-		for enemy_cell in battle_enemy_deployments.keys():
-			var distance := absi(cell.x - enemy_cell.x) + absi(cell.y - enemy_cell.y)
-			if distance <= attack_range and distance < nearest_defender_distance:
-				nearest_defender_distance = distance
-				defender_target = enemy_cell
+		if battle_target_mode == "Auto" or battle_target_mode == "Defenders":
+			for enemy_cell in battle_enemy_deployments.keys():
+				var distance := absi(cell.x - enemy_cell.x) + absi(cell.y - enemy_cell.y)
+				if distance <= attack_range and distance < nearest_defender_distance:
+					nearest_defender_distance = distance
+					defender_target = enemy_cell
 		if defender_target != Vector2i(-1, -1):
 			var enemy_remaining_hp := int(battle_enemy_hp.get(defender_target, 0)) - damage
 			if enemy_remaining_hp <= 0:
@@ -570,13 +585,12 @@ func _advance_battle_turn() -> void:
 			else:
 				battle_enemy_hp[defender_target] = enemy_remaining_hp
 			next_cell = cell
-		elif battle_tower_hp > 0 and cell == Vector2i(2, 2):
+		elif (battle_target_mode == "Auto" or battle_target_mode == "Tower") and battle_tower_hp > 0 and cell == Vector2i(2, 2):
 			tower_hit += damage
 			attack_records.append({"target": Vector2i(2, 1), "unit": unit, "building": "Tower"})
-		elif battle_tower_hp <= 0 and cell == Vector2i(2, 1):
+		elif (battle_target_mode == "Auto" or battle_target_mode == "HQ") and battle_tower_hp <= 0 and cell == Vector2i(2, 1):
 			hq_hit += damage
-			attack_records.append({"target": Vector2i(2, 0), "unit": unit, "building": "HQ"})
-		else:
+			attack_records.append({"target": Vector2i(2, 0), "unit": unit, "building": "HQ"})		else:
 			if cell.y > (2 if battle_tower_hp > 0 else 1):
 				next_cell.y -= 1
 			elif cell.x < 2:
