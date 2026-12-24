@@ -24,8 +24,8 @@ var max_campaign_stage := 1
 var campaign_stage_label: Label
 var defense_walls := 0
 var defense_traps := 0
-var placed_walls: Array[Vector2i] = []
-var placed_traps: Array[Vector2i] = []
+var placed_walls: Array = []
+var placed_traps: Array = []
 var selected_defense_piece := ""
 var defense_info_label: Label
 var spells := {"Healing": 0, "Fireball": 0}
@@ -268,7 +268,7 @@ func _refresh() -> void:
 		campaign_stage_label.text = "CAMPAIGN: STAGE %d / 10  •  UNLOCKED: %d" % [campaign_stage, max_campaign_stage]
 	resources_label.text = "🪙 %d     🪵 %d     🪨 %d     🌾 %d" % [gold, wood, stone, food]
 	if defense_info_label != null:
-		defense_info_label.text = "Walls: %d  |  Traps: %d" % [defense_walls, defense_traps]
+		defense_info_label.text = "Ready: %d walls / %d traps | Placed: %d / %d" % [defense_walls, defense_traps, placed_walls.size(), placed_traps.size()]
 	if buildings_box == null:
 		return
 	for child in buildings_box.get_children():
