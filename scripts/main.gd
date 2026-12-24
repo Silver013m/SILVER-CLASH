@@ -105,9 +105,6 @@ func _load_game() -> void:
 	spells = config.get_value("village", "spells", spells)
 	for spell_name in ["Healing", "Fireball"]:
 		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
-	spells = config.get_value("village", "spells", spells)
-	for spell_name in ["Healing", "Fireball"]:
-		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
 	for unit in ["Swordsman", "Archer", "Giant"]:
 		troop_levels[unit] = clampi(int(troop_levels.get(unit, 1)), 1, 5)
 	troops = _army_total()
