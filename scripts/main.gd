@@ -632,7 +632,8 @@ func _advance_village_defense() -> void:
 	for i in range(defense_enemy_positions.size()):
 		var enemy := defense_enemy_positions[i]
 		var hp := defense_enemy_hp[i]
-		var forward := enemy + Vector2i(0, 1)
+		var horizontal_step := 1 if enemy.x < 2 else (-1 if enemy.x > 2 else 0)
+		var forward := enemy + Vector2i(horizontal_step, 1)
 		if forward == hq_cell:
 			defense_hq_hp -= 18
 			escaped += 1
