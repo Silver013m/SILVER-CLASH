@@ -813,7 +813,10 @@ func _repair_village_defenses() -> void:
 func _show_defense_history() -> void:
 	var summary := "No defense battles recorded."
 	if not defense_history.is_empty():
-		summary = "RECENT DEFENSES\n" + "\n".join(defense_history)
+		var history_lines := PackedStringArray()
+		for entry in defense_history:
+			history_lines.append(str(entry))
+		summary = "RECENT DEFENSES\n" + "\n".join(history_lines)
 	status_label.text = summary
 
 
