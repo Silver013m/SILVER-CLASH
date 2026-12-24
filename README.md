@@ -10,8 +10,10 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - Three troop classes: Swordsman, Archer and Giant, with different training costs and combat strength.
 - Local save data for resources, army, building levels, positions and upgrade timers.
 - Passive resource production and capped offline production (up to 8 hours).
-- Offline AI raid simulation. Enemy strength scales with Town Hall and Archer Tower levels, with randomized variation.
-- Victories award 1–3 stars based on attack strength and grant loot; defeated raids also apply troop losses.
+- A 5×5 tactical offline raid board with enemy HQ and defense tower markers.
+- Select Swordsmen, Archers or Giants and deploy them on the bottom two rows before attacking.
+- Retreat returns all deployed troops; resolving a raid calculates victory, 1–3 stars, loot and troop losses.
+- AI defense strength scales with Town Hall and Archer Tower levels, with randomized variation.
 
 ## Offline design
 Core gameplay does not require an account, internet connection, matchmaking or a remote server. Save data is stored locally in Godot's user:// storage. Cloud sync and online multiplayer are not part of the current plan.
@@ -26,4 +28,4 @@ Core gameplay does not require an account, internet connection, matchmaking or a
 This repository currently contains Godot source code, **not a built APK**. Android export requires Godot Android export templates and the Android SDK/JDK configured in the editor.
 
 ## Development status
-The current raid is still a number-based simulation, not a real-time battlefield with individually placed troops, animated units or destructible defenses. Those are the next gameplay milestones. The code changes have not yet been run in the Godot editor or tested on a physical Android device.
+The raid now has a tactical deployment board, but combat resolution is still calculated from deployed troop strength. Individual unit movement, attack animations, pathfinding and destructible defenses remain future milestones. The code changes have not yet been run in the Godot editor or tested on a physical Android device.
