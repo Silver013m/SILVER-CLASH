@@ -459,6 +459,34 @@ func _animate_unit_moves(records: Array[Dictionary]) -> void:
 		tween.tween_property(mover, "position", end_point - Vector2(20, 20), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		tween.tween_callback(mover.queue_free)
 
+func _animate_enemy_moves(records: Array[Dictionary]) -> void:
+	if battle_grid == null or battle_overlay == null:
+		return
+	for record in records:
+		var from_cell: Vector2i = record["from"]
+		var to_cell: Vector2i = record["to"]
+		var unit_name := str(record["unit"])
+		if not battle_enemy_deployments.has(to_cell) or str(battle_enemy_deployments[to_cell]) != unit_name:
+			continue
+		var from_index := from_cell.y * battle_grid.columns + from_cell.x
+		var to_index := to_cell.y * battle_grid.columns + to_cell.x
+		if from_index >= battle_grid.get_child_count() or to_index >= battle_grid.get_child_count():
+			continue
+		var from_tile := battle_grid.get_child(from_index) as Control
+		var to_tile := battle_grid.get_child(to_index) as Control
+		var start_point := battle_overlay.to_local(from_tile.get_global_rect().get_center())
+		var end_point := battle_overlay.to_local(to_tile.get_global_rect().get_center())
+		var mover := Label.new()
+		mover.text = "🔴"
+		mover.add_theme_font_size_override("font_size", 25)
+		mover.size = Vector2(40, 40)
+		mover.position = start_point - Vector2(20, 20)
+		mover.z_index = 33
+		battle_overlay.add_child(mover)
+		var tween := create_tween()
+		tween.tween_property(mover, "position", end_point - Vector2(20, 20), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_callback(mover.queue_free)
+
 func _play_tower_shot(target_cell: Vector2i) -> void:
 	if battle_grid == null or battle_overlay == null:
 		return
@@ -589,16 +617,22 @@ func _advance_battle_turn() -> void:
 		else:
 			battle_unit_hp[target_cell] = remaining_hp
 			report += "Tower hit %s for %d damage. " % [target_unit, tower_damage]
-	if not battle_deployments.is_empty():
-		for enemy_cell in battle_enemy_deployments.keys():
-			var enemy_name := str(battle_enemy_deployments[enemy_cell])
-			var target_cell: Vector2i = battle_deployments.keys()[0]
-			var nearest_distance := 999
-			for player_cell in battle_deployments.keys():
-				var distance := absi(player_cell.x - enemy_cell.x) + absi(player_cell.y - enemy_cell.y)
-				if distance < nearest_distance:
-					nearest_distance = distance
-					target_cell = player_cell
+	var enemy_movement_records: Array[Dictionary] = []
+	var enemy_next_positions: Dictionary = {}
+	var enemy_next_hp: Dictionary = {}
+	for enemy_cell in battle_enemy_deployments.keys():
+		var enemy_name := str(battle_enemy_deployments[enemy_cell])
+		var enemy_hp := int(battle_enemy_hp.get(enemy_cell, 1))
+		var target_cell := Vector2i(-1, -1)
+		var nearest_distance := 999
+		for player_cell in battle_deployments.keys():
+			var distance := absi(player_cell.x - enemy_cell.x) + absi(player_cell.y - enemy_cell.y)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				target_cell = player_cell
+		var enemy_range := 2 if enemy_name == "Archer" else 1
+		var enemy_next_cell: Vector2i = enemy_cell
+		if target_cell != Vector2i(-1, -1) and nearest_distance <= enemy_range:
 			var enemy_damage := 10 if enemy_name == "Archer" else 14
 			var remaining_hp := int(battle_unit_hp.get(target_cell, 0)) - enemy_damage
 			if remaining_hp <= 0:
@@ -609,12 +643,35 @@ func _advance_battle_turn() -> void:
 			else:
 				battle_unit_hp[target_cell] = remaining_hp
 				report += "%s hit your %s for %d. " % [enemy_name, str(battle_deployments[target_cell]), enemy_damage]
+		elif target_cell != Vector2i(-1, -1):
+			var best_distance := nearest_distance
+			for step in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+				var candidate: Vector2i = enemy_cell + step
+				if candidate.x < 0 or candidate.x > 4 or candidate.y < 0 or candidate.y > 4:
+					continue
+				if candidate == Vector2i(2, 0) or candidate == Vector2i(2, 1):
+					continue
+				if battle_deployments.has(candidate) or battle_enemy_deployments.has(candidate) or enemy_next_positions.has(candidate):
+					continue
+				var candidate_distance := absi(candidate.x - target_cell.x) + absi(candidate.y - target_cell.y)
+				if candidate_distance < best_distance:
+					best_distance = candidate_distance
+					enemy_next_cell = candidate
+		if enemy_next_positions.has(enemy_next_cell):
+			enemy_next_cell = enemy_cell
+		enemy_next_positions[enemy_next_cell] = enemy_name
+		enemy_next_hp[enemy_next_cell] = enemy_hp
+		if enemy_next_cell != enemy_cell:
+			enemy_movement_records.append({"from": enemy_cell, "to": enemy_next_cell, "unit": enemy_name})
+	battle_enemy_deployments = enemy_next_positions
+	battle_enemy_hp = enemy_next_hp
 	if defenders_defeated_this_turn > 0:
 		report += "Enemy defenders defeated: %d. " % defenders_defeated_this_turn
 	report += "Defenders left: %d | Tower: %d HP | HQ: %d HP | Fallen troops: %d" % [battle_enemy_deployments.size(), battle_tower_hp, battle_hq_hp, battle_casualties]
 	battle_status_label.text = report
 	_refresh_battlefield()
 	_animate_unit_moves(movement_records)
+	_animate_enemy_moves(enemy_movement_records)
 	for attack in attack_records:
 		_play_siege_impact(attack["target"], str(attack["unit"]), str(attack["building"]))
 	if tower_hp_before > 0 and battle_tower_hp <= 0:
