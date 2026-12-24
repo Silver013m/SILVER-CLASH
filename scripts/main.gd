@@ -504,6 +504,8 @@ func _advance_battle_turn() -> void:
 	var attack_records: Array[Dictionary] = []
 	var tower_hit := 0
 	var hq_hit := 0
+	var tower_hp_before := battle_tower_hp
+	var hq_hp_before := battle_hq_hp
 	for cell in battle_deployments.keys():
 		var unit := str(battle_deployments[cell])
 		var next_cell: Vector2i = cell
@@ -561,6 +563,10 @@ func _advance_battle_turn() -> void:
 	_animate_unit_moves(movement_records)
 	for attack in attack_records:
 		_play_siege_impact(attack["target"], str(attack["unit"]), str(attack["building"]))
+	if tower_hp_before > 0 and battle_tower_hp <= 0:
+		_play_building_destruction(Vector2i(2, 1), "Tower destroyed!")
+	if hq_hp_before > 0 and battle_hq_hp <= 0:
+		_play_building_destruction(Vector2i(2, 0), "Enemy HQ destroyed!")
 
 
 func _play_siege_impact(target_cell: Vector2i, unit_name: String, building_name: String) -> void:
@@ -585,6 +591,49 @@ func _play_siege_impact(target_cell: Vector2i, unit_name: String, building_name:
 	tween.tween_property(impact, "scale", Vector2(1.7, 1.7), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(impact, "modulate:a", 0.0, 0.32)
 	tween.tween_callback(impact.queue_free)
+
+
+func _play_building_destruction(target_cell: Vector2i, message: String) -> void:
+	if battle_grid == null or battle_overlay == null:
+		return
+	var target_index := target_cell.y * battle_grid.columns + target_cell.x
+	if target_index >= battle_grid.get_child_count():
+		return
+	var target_tile := battle_grid.get_child(target_index) as Control
+	var original_position := target_tile.position
+	var shake := create_tween()
+	shake.tween_property(target_tile, "position", original_position + Vector2(5, -2), 0.045)
+	shake.tween_property(target_tile, "position", original_position + Vector2(-5, 2), 0.045)
+	shake.tween_property(target_tile, "position", original_position + Vector2(3, 0), 0.045)
+	shake.tween_property(target_tile, "position", original_position, 0.045)
+	var center := battle_overlay.to_local(target_tile.get_global_rect().get_center())
+	var burst := Label.new()
+	burst.text = "💥"
+	burst.add_theme_font_size_override("font_size", 44)
+	burst.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	burst.size = Vector2(64, 64)
+	burst.pivot_offset = burst.size / 2.0
+	burst.position = center - burst.size / 2.0
+	burst.z_index = 40
+	battle_overlay.add_child(burst)
+	var burst_tween := create_tween()
+	burst_tween.tween_property(burst, "scale", Vector2(1.8, 1.8), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	burst_tween.parallel().tween_property(burst, "modulate:a", 0.0, 0.48)
+	burst_tween.tween_callback(burst.queue_free)
+	for i in range(4):
+		var debris := Label.new()
+		debris.text = "▪" if i % 2 == 0 else "✦"
+		debris.add_theme_font_size_override("font_size", 19)
+		debris.add_theme_color_override("font_color", Color("#d8b17a"))
+		debris.size = Vector2(24, 24)
+		debris.position = center - Vector2(12, 12)
+		debris.z_index = 39
+		battle_overlay.add_child(debris)
+		var direction := Vector2(float(i - 1.5) * 19.0, -float(18 + (i % 2) * 12))
+		var debris_tween := create_tween()
+		debris_tween.tween_property(debris, "position", debris.position + direction, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		debris_tween.parallel().tween_property(debris, "modulate:a", 0.0, 0.42)
+		debris_tween.tween_callback(debris.queue_free)
 
 
 func _resolve_battle() -> void:
