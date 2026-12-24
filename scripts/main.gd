@@ -681,7 +681,8 @@ func _refresh_battlefield() -> void:
 			elif battle_enemy_deployments.has(cell):
 				var enemy_name := str(battle_enemy_deployments[cell])
 				var enemy_hp := int(battle_enemy_hp.get(cell, 1))
-				var enemy_max_hp := 55 if enemy_name == "Archer" else 80
+				var enemy_base_hp := 55 if enemy_name == "Archer" else 80
+				var enemy_max_hp := enemy_base_hp + (battle_stage - 1) * 8
 				tile.text = "🔴 %s\n%d HP\n%s" % [enemy_name, enemy_hp, _health_bar(enemy_hp, enemy_max_hp)]
 				tile.add_theme_color_override("font_color", Color("#ff9b82"))
 				tile.disabled = true
