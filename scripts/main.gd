@@ -649,7 +649,7 @@ func _spawn_defense_wave() -> void:
 	defense_enemy_hp.clear()
 	var count := 3 + defense_wave
 	for i in range(count):
-		var spawn_x := [0, 1, 3, 4][i % 4]
+		var spawn_x: int = [0, 1, 3, 4][i % 4]
 		var spawn_y := int(i / 4)
 		defense_enemy_positions.append(Vector2i(spawn_x, spawn_y))
 		defense_enemy_hp.append(55 + defense_wave * 18)
@@ -1119,8 +1119,8 @@ func _animate_unit_moves(records: Array[Dictionary]) -> void:
 			continue
 		var from_tile := battle_grid.get_child(from_index) as Control
 		var to_tile := battle_grid.get_child(to_index) as Control
-		var start_point := battle_overlay.to_local(from_tile.get_global_rect().get_center())
-		var end_point := battle_overlay.to_local(to_tile.get_global_rect().get_center())
+		var start_point: Vector2 = battle_overlay.to_local(from_tile.get_global_rect().get_center())
+		var end_point: Vector2 = battle_overlay.to_local(to_tile.get_global_rect().get_center())
 		var mover := Label.new()
 		mover.text = _unit_icon(unit_name)
 		mover.add_theme_font_size_override("font_size", 27)
@@ -1148,8 +1148,8 @@ func _animate_enemy_moves(records: Array[Dictionary]) -> void:
 			continue
 		var from_tile := battle_grid.get_child(from_index) as Control
 		var to_tile := battle_grid.get_child(to_index) as Control
-		var start_point := battle_overlay.to_local(from_tile.get_global_rect().get_center())
-		var end_point := battle_overlay.to_local(to_tile.get_global_rect().get_center())
+		var start_point: Vector2 = battle_overlay.to_local(from_tile.get_global_rect().get_center())
+		var end_point: Vector2 = battle_overlay.to_local(to_tile.get_global_rect().get_center())
 		var mover := Label.new()
 		mover.text = "🔴"
 		mover.add_theme_font_size_override("font_size", 25)
@@ -1170,8 +1170,8 @@ func _play_tower_shot(target_cell: Vector2i) -> void:
 		return
 	var tower_tile := battle_grid.get_child(tower_index) as Control
 	var target_tile := battle_grid.get_child(target_index) as Control
-	var start_point := battle_overlay.to_local(tower_tile.get_global_rect().get_center())
-	var end_point := battle_overlay.to_local(target_tile.get_global_rect().get_center())
+	var start_point: Vector2 = battle_overlay.to_local(tower_tile.get_global_rect().get_center())
+	var end_point: Vector2 = battle_overlay.to_local(target_tile.get_global_rect().get_center())
 	var projectile := Label.new()
 	projectile.text = "➶"
 	projectile.add_theme_font_size_override("font_size", 28)
@@ -1399,7 +1399,7 @@ func _play_building_destruction(target_cell: Vector2i, message: String) -> void:
 	shake.tween_property(target_tile, "position", original_position + Vector2(-5, 2), 0.045)
 	shake.tween_property(target_tile, "position", original_position + Vector2(3, 0), 0.045)
 	shake.tween_property(target_tile, "position", original_position, 0.045)
-	var center := battle_overlay.to_local(target_tile.get_global_rect().get_center())
+	var center: Vector2 = battle_overlay.to_local(target_tile.get_global_rect().get_center())
 	var burst := Label.new()
 	burst.text = "💥"
 	burst.add_theme_font_size_override("font_size", 44)
