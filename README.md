@@ -54,7 +54,7 @@ Core gameplay does not require an account, internet connection, matchmaking or a
 4. Open the project and press F6 or F5 to run.
 
 ## Android
-This repository currently contains Godot source code, **not a built APK**. Android export requires Godot Android export templates and the Android SDK/JDK configured in the editor.
+This repository contains Godot source code and an automated Android debug export workflow. A downloadable APK exists only after the **Android debug APK** workflow completes successfully and publishes its artifact.
 
 ## Development status
-The raid now includes turn-based lane movement, hit-point-based siege attacks and basic enemy troop defense. Village defense now has three waves, obstacle-aware movement, persistent HQ/tower damage, repair costs, upgradeable walls/traps, victory rewards and a ten-entry history. The source has been updated for Android export preparation and a GitHub Actions headless validation workflow has been added. No successful CI run has been confirmed yet, no APK has been exported, and the game has not been tested on a physical Android device.
+The raid now includes turn-based lane movement, hit-point-based siege attacks and basic enemy troop defense. Village defense now has three waves, obstacle-aware movement, persistent HQ/tower damage, repair costs, upgradeable walls/traps, victory rewards and a ten-entry history. The source has been updated for Android export preparation and a GitHub Actions headless validation workflow has been added. The headless validation workflow has passed. The Android debug APK workflow is being added; no APK export or physical-device test has yet been confirmed.
