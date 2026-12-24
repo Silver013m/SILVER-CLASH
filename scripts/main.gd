@@ -719,6 +719,9 @@ func _advance_village_defense() -> void:
 	defense_enemy_positions = survivors
 	defense_enemy_hp = survivor_hp
 	var tower_max_hp := 120 + int(building_levels.get("Archer Tower", 1)) * 35
+	for enemy_cell in defense_enemy_positions:
+		if absi(enemy_cell.x - tower_cell.x) + absi(enemy_cell.y - tower_cell.y) == 1:
+			village_tower_damage += 8 + defense_wave * 2
 	var tower_hp := maxi(0, tower_max_hp - village_tower_damage)
 	if tower_hp > 0 and not defense_enemy_positions.is_empty():
 		var target_index := 0
@@ -843,7 +846,7 @@ func _refresh_village_defense_board() -> void:
 			if cell == hq_cell:
 				label.text = "🏰 HQ\n%d HP" % maxi(0, defense_hq_hp)
 			elif cell == tower_cell:
-				label.text = "🏹 TOWER"
+				label.text = "🏹 TOWER\n%d HP" % maxi(0, 120 + int(building_levels.get("Archer Tower", 1)) * 35 - village_tower_damage)
 				label.add_theme_color_override("font_color", GOLD)
 			elif wall_cells.has(cell):
 				label.text = "🧱 WALL"
