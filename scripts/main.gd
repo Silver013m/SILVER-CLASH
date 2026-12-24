@@ -42,6 +42,8 @@ var battle_enemy_power := 0
 var battle_tower_hp := 100
 var battle_hq_hp := 220
 var battle_status_label: Label
+var battle_healing_button: Button
+var battle_fireball_button: Button
 var battle_unit_hp: Dictionary = {}
 var battle_casualties := 0
 var battle_enemy_deployments: Dictionary = {}
@@ -100,6 +102,9 @@ func _load_game() -> void:
 	troop_levels = config.get_value("village", "troop_levels", troop_levels)
 	hero_unlocked = bool(config.get_value("village", "hero_unlocked", hero_unlocked))
 	hero_level = clampi(int(config.get_value("village", "hero_level", hero_level)), 1, 5)
+	spells = config.get_value("village", "spells", spells)
+	for spell_name in ["Healing", "Fireball"]:
+		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
 	spells = config.get_value("village", "spells", spells)
 	for spell_name in ["Healing", "Fireball"]:
 		spells[spell_name] = maxi(0, int(spells.get(spell_name, 0)))
@@ -543,14 +548,14 @@ func _open_battlefield() -> void:
 	hero_skill.disabled = not hero_unlocked
 	hero_skill.pressed.connect(_use_hero_skill)
 	actions.add_child(hero_skill)
-	var healing_spell := _button("♥ HEAL (%d)" % int(spells.get("Healing", 0)))
-	healing_spell.disabled = int(spells.get("Healing", 0)) <= 0
-	healing_spell.pressed.connect(_use_battle_spell.bind("Healing"))
-	actions.add_child(healing_spell)
-	var fireball_spell := _button("☄ FIREBALL (%d)" % int(spells.get("Fireball", 0)))
-	fireball_spell.disabled = int(spells.get("Fireball", 0)) <= 0
-	fireball_spell.pressed.connect(_use_battle_spell.bind("Fireball"))
-	actions.add_child(fireball_spell)
+	battle_healing_button = _button("♥ HEAL (%d)" % int(spells.get("Healing", 0)))
+	battle_healing_button.disabled = int(spells.get("Healing", 0)) <= 0
+	battle_healing_button.pressed.connect(_use_battle_spell.bind("Healing"))
+	actions.add_child(battle_healing_button)
+	battle_fireball_button = _button("☄ FIREBALL (%d)" % int(spells.get("Fireball", 0)))
+	battle_fireball_button.disabled = int(spells.get("Fireball", 0)) <= 0
+	battle_fireball_button.pressed.connect(_use_battle_spell.bind("Fireball"))
+	actions.add_child(battle_fireball_button)
 	var resolve := _button("END RAID")
 	resolve.pressed.connect(_resolve_battle)
 	actions.add_child(resolve)
@@ -579,6 +584,8 @@ func _use_battle_spell(spell_name: String) -> void:
 			battle_unit_hp[cell] = mini(max_hp, int(battle_unit_hp.get(cell, 0)) + int(round(max_hp * 0.40)))
 		spells["Healing"] = int(spells["Healing"]) - 1
 		battle_healing_used = true
+		battle_healing_button.text = "♥ HEAL (%d)" % int(spells["Healing"])
+		battle_healing_button.disabled = true
 		battle_status_label.text = "Healing Spell restored up to 40% HP to all deployed troops."
 	elif spell_name == "Fireball":
 		if battle_fireball_used:
@@ -607,6 +614,8 @@ func _use_battle_spell(spell_name: String) -> void:
 			_play_siege_impact(Vector2i(2, 1), "Fireball", "Tower")
 		spells["Fireball"] = int(spells["Fireball"]) - 1
 		battle_fireball_used = true
+		battle_fireball_button.text = "☄ FIREBALL (%d)" % int(spells["Fireball"])
+		battle_fireball_button.disabled = true
 		battle_status_label.text = "Fireball dealt 45 damage to defenders (defeated %d) and 35 damage to the tower." % hit_count
 		if tower_hp_before > 0 and battle_tower_hp <= 0:
 			_play_building_destruction(Vector2i(2, 1), "Tower destroyed!")
