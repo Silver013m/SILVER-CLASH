@@ -5,7 +5,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 ## Current prototype
 - Village overview with Town Hall, Gold Mine, Wood Camp, Barracks, Archer Tower and Farm.
 - Gold, wood, stone and food resource counters.
-- Build offline village Walls (80 wood + 30 stone) and Traps (100 wood + 60 gold), then tap an empty village tile to place them. Placed wall/trap coordinates and remaining ready inventory are saved locally; occupied building/defense tiles cannot be reused. Enemy raid-defense behavior is the next development step.
+- Build offline village Walls (80 wood + 30 stone) and Traps (100 wood + 60 gold), then tap an empty village tile to place them. Placed wall/trap coordinates and remaining ready inventory are saved locally; occupied building/defense tiles cannot be reused. Launch **TEST VILLAGE DEFENSE** for a separate 5×5 offline simulation: four raiders advance toward the HQ, walls redirect/block their route, traps deal one-use damage, and the Archer Tower automatically targets the nearest raider. Turn-by-turn results show remaining raiders, HQ health and breaches.
 - Building upgrades with resource costs and real-time upgrade timers.
 - A 3×3 touch-friendly village grid with movable buildings and occupied-tile protection.
 - Three troop classes: Swordsman, Archer and Giant, with different training costs and combat strength.
