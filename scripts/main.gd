@@ -381,8 +381,8 @@ func _refresh_battlefield() -> void:
 			tile.custom_minimum_size = Vector2(0, 58)
 			if cell == Vector2i(2, 0):
 				tile.text = "🏰\nHQ"
-			tile.disabled = true
-		elif cell == Vector2i(2, 1):
+				tile.disabled = true
+			elif cell == Vector2i(2, 1):
 				tile.text = "🏹\nTower"
 				tile.disabled = true
 			elif battle_deployments.has(cell):
@@ -447,11 +447,20 @@ func _resolve_battle() -> void:
 		remaining_losses -= lost
 		army[unit] = int(army.get(unit, 0)) + deployed - lost
 	troops = _army_total()
+	battle_deployments.clear()
 	_save_game()
 	_refresh()
 	_close_battlefield()
 
 func _close_battlefield() -> void:
+	# Retreat returns every deployed unit; only resolving a battle can cause losses.
+	for unit in battle_deployments.values():
+		army[unit] = int(army.get(unit, 0)) + 1
+	if not battle_deployments.is_empty():
+		troops = _army_total()
+		_save_game()
+		_refresh()
+	battle_deployments.clear()
 	if battle_overlay != null and is_instance_valid(battle_overlay):
 		battle_overlay.queue_free()
 	battle_overlay = null
