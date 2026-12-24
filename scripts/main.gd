@@ -293,7 +293,6 @@ func _build_interface() -> void:
 	trap_upgrade_button.pressed.connect(_upgrade_village_defense.bind("Trap"))
 	defense_content.add_child(trap_upgrade_button)
 	var repair_button := _button("Repair Village • %d gold / %d wood" % [village_hq_damage * 2 + village_tower_damage, village_hq_damage + village_tower_damage])
-	repair_button.disabled = village_hq_damage == 0 and village_tower_damage == 0
 	repair_button.pressed.connect(_repair_village_defenses)
 	defense_content.add_child(repair_button)
 	var history_button := _button("DEFENSE HISTORY")
