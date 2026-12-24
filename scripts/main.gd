@@ -310,19 +310,36 @@ func _start_battle() -> void:
 	if total <= 0:
 		status_label.text = "Train at least one unit before a raid."
 		return
-	var attack_power := int(army.get("Swordsman", 0)) * 12 + int(army.get("Archer", 0)) * 10 + int(army.get("Giant", 0)) * 32
-	var enemy_power := 75 + town_hall_level * 12
+
+	# Offline AI village: its strength scales with the player's Town Hall
+	# and defensive building level, with a small random variation.
+	var swordsmen := int(army.get("Swordsman", 0))
+	var archers := int(army.get("Archer", 0))
+	var giants := int(army.get("Giant", 0))
+	var attack_power := swordsmen * 12 + archers * 10 + giants * 32
+	var defense_level := int(building_levels.get("Archer Tower", 1))
+	var enemy_power := 55 + town_hall_level * 14 + defense_level * 18 + randi_range(-8, 12)
 	var victory := attack_power >= enemy_power
 	var losses := 0
+	var stars := 0
+
 	if victory:
-		losses = mini(total, maxi(1, int(round(float(enemy_power) / 55.0))))
-		gold += 120 + attack_power
-		wood += 70
-		food += 25
-		status_label.text = "Victory! Power %d vs %d. Lost %d units; loot: %d gold, 70 wood." % [attack_power, enemy_power, losses, 120 + attack_power]
+		stars = 1
+		if attack_power >= enemy_power * 1.35:
+			stars = 2
+		if attack_power >= enemy_power * 1.8:
+			stars = 3
+		losses = mini(total, maxi(1, int(round(float(enemy_power) / 70.0))))
+		var gold_loot := 90 + enemy_power + attack_power / 3
+		var wood_loot := 55 + enemy_power / 2
+		gold += gold_loot
+		wood += wood_loot
+		food += 20
+		status_label.text = "AI RAID WON! %d stars | Attack %d vs Defense %d | Lost %d units | Loot: %d gold, %d wood." % [stars, attack_power, enemy_power, losses, gold_loot, wood_loot]
 	else:
-		losses = mini(total, maxi(1, int(ceil(float(enemy_power - attack_power) / 25.0))))
-		status_label.text = "Raid failed. Power %d vs %d. Lost %d units. Train a stronger army." % [attack_power, enemy_power, losses]
+		losses = mini(total, maxi(1, int(ceil(float(enemy_power - attack_power) / 22.0))))
+		status_label.text = "AI DEFENSE HELD! Attack %d vs Defense %d | Lost %d units. Upgrade troops or train more." % [attack_power, enemy_power, losses]
+
 	_lose_units(losses)
 	troops = _army_total()
 	_save_game()
