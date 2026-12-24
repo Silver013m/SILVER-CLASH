@@ -501,6 +501,7 @@ func _advance_battle_turn() -> void:
 	var moved: Dictionary = {}
 	var moved_hp: Dictionary = {}
 	var movement_records: Array[Dictionary] = []
+	var attack_records: Array[Dictionary] = []
 	var tower_hit := 0
 	var hq_hit := 0
 	for cell in battle_deployments.keys():
@@ -509,8 +510,10 @@ func _advance_battle_turn() -> void:
 		var damage := int({"Swordsman": 24, "Archer": 18, "Giant": 55}.get(unit, 12))
 		if battle_tower_hp > 0 and cell == Vector2i(2, 2):
 			tower_hit += damage
+			attack_records.append({"target": Vector2i(2, 1), "unit": unit, "building": "Tower"})
 		elif battle_tower_hp <= 0 and cell == Vector2i(2, 1):
 			hq_hit += damage
+			attack_records.append({"target": Vector2i(2, 0), "unit": unit, "building": "HQ"})
 		else:
 			if cell.y > (2 if battle_tower_hp > 0 else 1):
 				next_cell.y -= 1
@@ -556,6 +559,32 @@ func _advance_battle_turn() -> void:
 	battle_status_label.text = report
 	_refresh_battlefield()
 	_animate_unit_moves(movement_records)
+	for attack in attack_records:
+		_play_siege_impact(attack["target"], str(attack["unit"]), str(attack["building"]))
+
+
+func _play_siege_impact(target_cell: Vector2i, unit_name: String, building_name: String) -> void:
+	if battle_grid == null or battle_overlay == null:
+		return
+	var target_index := target_cell.y * battle_grid.columns + target_cell.x
+	if target_index >= battle_grid.get_child_count():
+		return
+	var target_tile := battle_grid.get_child(target_index) as Control
+	var impact := Label.new()
+	impact.text = "✦"
+	impact.add_theme_font_size_override("font_size", 38)
+	impact.add_theme_color_override("font_color", Color("#ffcf72"))
+	impact.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	impact.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	impact.size = Vector2(58, 58)
+	impact.pivot_offset = impact.size / 2.0
+	impact.position = battle_overlay.to_local(target_tile.get_global_rect().get_center()) - impact.size / 2.0
+	impact.z_index = 32
+	battle_overlay.add_child(impact)
+	var tween := create_tween()
+	tween.tween_property(impact, "scale", Vector2(1.7, 1.7), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(impact, "modulate:a", 0.0, 0.32)
+	tween.tween_callback(impact.queue_free)
 
 
 func _resolve_battle() -> void:
