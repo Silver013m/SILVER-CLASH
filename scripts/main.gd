@@ -585,7 +585,7 @@ func _advance_battle_turn() -> void:
 			else:
 				battle_enemy_hp[defender_target] = enemy_remaining_hp
 			next_cell = cell
-		elif (battle_target_mode == "Auto" or battle_target_mode == "Tower") and battle_tower_hp > 0 and cell == Vector2i(2, 2):
+		elif (battle_target_mode == "Auto" or battle_target_mode == "Tower" or battle_target_mode == "HQ") and battle_tower_hp > 0 and cell == Vector2i(2, 2):
 			tower_hit += damage
 			attack_records.append({"target": Vector2i(2, 1), "unit": unit, "building": "Tower"})
 		elif (battle_target_mode == "Auto" or battle_target_mode == "HQ") and battle_tower_hp <= 0 and cell == Vector2i(2, 1):
