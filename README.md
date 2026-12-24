@@ -5,6 +5,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 ## Current prototype
 - Village overview with Town Hall, Gold Mine, Wood Camp, Barracks, Archer Tower and Farm.
 - Gold, wood, stone and food resource counters.
+- Build offline village Walls (80 wood + 30 stone) and Traps (100 wood + 60 gold); both inventories are saved locally and displayed in the village defense panel. These are the first construction layer; enemy raid-defense behavior is the next development step.
 - Building upgrades with resource costs and real-time upgrade timers.
 - A 3×3 touch-friendly village grid with movable buildings and occupied-tile protection.
 - Three troop classes: Swordsman, Archer and Giant, with different training costs and combat strength.
