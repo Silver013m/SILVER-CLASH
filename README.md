@@ -13,6 +13,7 @@ A cartoon-style, **offline-first** village strategy prototype for Android, built
 - A 5×5 tactical offline raid board with enemy HQ and a destructible defense tower, both with hit points.
 - Select Swordsmen, Archers or Giants and deploy them on the bottom two rows.
 - Advance turns to move troops toward the defense tower; units attack it when they reach the front line, then advance toward and attack the HQ after the tower falls.
+- Troops that reach the tower or HQ trigger a brief animated impact marker on the target tile; attacking units remain on the battlefield after dealing damage.
 - Enemy Archer Tower fires back each turn while standing, dealing level-scaled damage to the foremost deployed unit. Compact 10-step health bars show remaining HP for troops, the tower and HQ; troop labels change from normal to warning red as health falls. A short animated arrow projectile now travels from the enemy tower to its selected target when the tower attacks. Troops that change grid cells also receive a brief animated movement marker across the board. Swordsmen, Archers and Giants have different hit points; defeated units are permanently lost, while surviving deployed units return after the raid.
 - End a raid to calculate victory, stars, loot and troop losses; retreat returns deployed troops.
 - AI defense strength scales with Town Hall and Archer Tower levels, with randomized variation.
