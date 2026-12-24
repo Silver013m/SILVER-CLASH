@@ -25,9 +25,11 @@ jobs:
           curl -L "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/android-cmdline-tools.zip
           mkdir -p /tmp/android-tools
           unzip -q /tmp/android-cmdline-tools.zip -d /tmp/android-tools
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
           mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
           mv /tmp/android-tools/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
 
@@ -46,22 +48,20 @@ jobs:
 
       - name: Prepare Android debug signing
         run: |
-          mkdir -p "$HOME/.android"
+          mkdir -p "$HOME/.android" .github
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          cp "$HOME/.android/debug.keystore" .github/debug.keystore
 
       - name: Import and validate project
         run: godot --headless --editor --path . --quit
 
       - name: Export debug APK
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/.github/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
-          cp "$HOME/.android/debug.keystore" .github/debug.keystore
           godot --headless --path . --export-debug "Android" build/SILVER-CLASH-debug.apk
 
       - name: Upload debug APK
