@@ -604,9 +604,11 @@ func _start_village_defense_test() -> void:
 		defense_overlay.queue_free()
 	defense_enemy_positions.clear()
 	defense_enemy_hp.clear()
-	defense_hq_hp = 250 + (int(building_levels.get("Town Hall", 1)) - 1) * 40
+	defense_wave = 1
 	defense_turn = 0
+	defense_breaches = 0
 	defense_finished = false
+	defense_hq_hp = maxi(1, 250 + (int(building_levels.get("Town Hall", 1)) - 1) * 40 - village_hq_damage)
 	var overlay := PanelContainer.new()
 	defense_overlay = overlay
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -620,9 +622,8 @@ func _start_village_defense_test() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
 	overlay.add_child(content)
-	var heading := _label("VILLAGE DEFENSE TEST  •  OFFLINE", 22, GOLD)
-	content.add_child(heading)
-	defense_report = _label("Four raiders are approaching. Press NEXT TURN to simulate the attack.", 14, TEXT)
+	content.add_child(_label("VILLAGE DEFENSE  •  WAVE 1 / %d  •  OFFLINE" % defense_total_waves, 22, GOLD))
+	defense_report = _label("Survive three increasingly difficult waves to earn resources.", 14, TEXT)
 	defense_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(defense_report)
 	defense_grid = GridContainer.new()
@@ -640,10 +641,19 @@ func _start_village_defense_test() -> void:
 	var close := _button("CLOSE")
 	close.pressed.connect(_close_village_defense_test)
 	controls.add_child(close)
-	for x in [0, 1, 3, 4]:
-		defense_enemy_positions.append(Vector2i(x, 0))
-		defense_enemy_hp.append(60)
+	_spawn_defense_wave()
 	_refresh_village_defense_board()
+
+
+func _spawn_defense_wave() -> void:
+	defense_enemy_positions.clear()
+	defense_enemy_hp.clear()
+	var count := 3 + defense_wave
+	for i in range(count):
+		var spawn_x := [0, 1, 3, 4][i % 4]
+		var spawn_y := int(i / 4)
+		defense_enemy_positions.append(Vector2i(spawn_x, spawn_y))
+		defense_enemy_hp.append(55 + defense_wave * 18)
 
 
 func _advance_village_defense() -> void:
@@ -661,51 +671,60 @@ func _advance_village_defense() -> void:
 		if wall is Vector2i:
 			wall_cells.append(wall + Vector2i(1, 1))
 	var hq_cell := Vector2i(2, 4)
+	var tower_cell: Vector2i = placement_positions.get("Archer Tower", Vector2i(2, 2)) + Vector2i(1, 1)
 	var escaped := 0
 	var reserved_cells: Array[Vector2i] = []
+	var trap_damage := 45 + (trap_upgrade_level - 1) * 18
 	for i in range(defense_enemy_positions.size()):
-		var enemy := defense_enemy_positions[i]
+		var enemy: Vector2i = defense_enemy_positions[i]
 		var hp := defense_enemy_hp[i]
-		var horizontal_step := 1 if enemy.x < 2 else (-1 if enemy.x > 2 else 0)
-		var forward := enemy + Vector2i(horizontal_step, 1)
-		if forward == hq_cell:
-			defense_hq_hp -= 18
+		if absi(enemy.x - hq_cell.x) + absi(enemy.y - hq_cell.y) == 1:
+			var breach_damage := maxi(6, 20 - (wall_upgrade_level - 1) * 3) + defense_wave * 3
+			defense_hq_hp -= breach_damage
+			village_hq_damage += breach_damage
 			escaped += 1
+			defense_breaches += 1
 			continue
-		if wall_cells.has(forward):
-			var left := enemy + Vector2i(-1, 1)
-			var right := enemy + Vector2i(1, 1)
-			if left.x >= 0 and not wall_cells.has(left) and left != hq_cell:
-				forward = left
-			elif right.x <= 4 and not wall_cells.has(right) and right != hq_cell:
-				forward = right
-			else:
-				forward = enemy
-		if reserved_cells.has(forward):
-			var straight := enemy + Vector2i(0, 1)
-			if straight.y <= 4 and not wall_cells.has(straight) and not reserved_cells.has(straight) and straight != hq_cell:
-				forward = straight
-			else:
-				forward = enemy
-		if forward.y > 4:
-			forward = enemy
+		var candidates: Array[Vector2i] = [enemy + Vector2i(0, 1), enemy + Vector2i(-1, 0), enemy + Vector2i(1, 0), enemy + Vector2i(0, -1)]
+		var forward := enemy
+		var best_distance := 999
+		for candidate in candidates:
+			if candidate.x < 0 or candidate.x > 4 or candidate.y < 0 or candidate.y > 4:
+				continue
+			if candidate == hq_cell or candidate == tower_cell:
+				continue
+			if wall_cells.has(candidate) or reserved_cells.has(candidate):
+				continue
+			var occupied_by_enemy := false
+			for other_index in range(defense_enemy_positions.size()):
+				if other_index != i and defense_enemy_positions[other_index] == candidate:
+					occupied_by_enemy = true
+					break
+			if occupied_by_enemy:
+				continue
+			var distance := absi(candidate.x - hq_cell.x) + absi(candidate.y - hq_cell.y)
+			if distance < best_distance:
+				best_distance = distance
+				forward = candidate
+		if forward == enemy:
+			hp -= 4 + wall_upgrade_level * 2
 		if trap_cells.has(forward):
-			hp -= 45
+			hp -= trap_damage
 			trap_cells.erase(forward)
-			var village_trap := Vector2i(forward.x - 1, forward.y - 1)
-			placed_traps.erase(village_trap)
+			placed_traps.erase(Vector2i(forward.x - 1, forward.y - 1))
 		if hp > 0:
 			survivors.append(forward)
 			survivor_hp.append(hp)
 			reserved_cells.append(forward)
 	defense_enemy_positions = survivors
 	defense_enemy_hp = survivor_hp
-	var tower_pos: Vector2i = placement_positions.get("Archer Tower", Vector2i(2, 2)) + Vector2i(1, 1)
-	if not defense_enemy_positions.is_empty():
+	var tower_max_hp := 120 + int(building_levels.get("Archer Tower", 1)) * 35
+	var tower_hp := maxi(0, tower_max_hp - village_tower_damage)
+	if tower_hp > 0 and not defense_enemy_positions.is_empty():
 		var target_index := 0
 		var nearest := 999
 		for i in range(defense_enemy_positions.size()):
-			var distance := absi(tower_pos.x - defense_enemy_positions[i].x) + absi(tower_pos.y - defense_enemy_positions[i].y)
+			var distance := absi(tower_cell.x - defense_enemy_positions[i].x) + absi(tower_cell.y - defense_enemy_positions[i].y)
 			if distance < nearest:
 				nearest = distance
 				target_index = i
@@ -713,20 +732,87 @@ func _advance_village_defense() -> void:
 		if defense_enemy_hp[target_index] <= 0:
 			defense_enemy_positions.remove_at(target_index)
 			defense_enemy_hp.remove_at(target_index)
-	var report := "Turn %d • Raiders remaining: %d • HQ: %d HP • Breached: %d" % [defense_turn, defense_enemy_positions.size(), maxi(0, defense_hq_hp), escaped]
+	var report := "Wave %d/%d • Turn %d • Raiders %d • HQ %d HP • Breached %d" % [defense_wave, defense_total_waves, defense_turn, defense_enemy_positions.size(), maxi(0, defense_hq_hp), escaped]
 	if escaped > 0:
-		report += " • Raiders reached the HQ!"
-	if defense_enemy_positions.is_empty():
-		defense_finished = true
-		report += " • DEFENSE SUCCESS!"
-	elif defense_hq_hp <= 0:
+		report += " • HQ took damage."
+	if defense_hq_hp <= 0:
 		defense_finished = true
 		report += " • VILLAGE BREACHED!"
+	elif defense_enemy_positions.is_empty():
+		if defense_wave < defense_total_waves:
+			defense_wave += 1
+			_spawn_defense_wave()
+			report += " • WAVE CLEARED — NEXT WAVE!"
+		else:
+			defense_finished = true
+			var gold_reward := 120 + defense_wave * 70 + maxi(0, 100 - defense_breaches * 10)
+			var wood_reward := 80 + defense_wave * 45
+			var food_reward := 35 + defense_wave * 15
+			gold += gold_reward
+			wood += wood_reward
+			food += food_reward
+			defense_history.push_front("Victory • 3 waves • %d turns • %d breaches • +%d gold / +%d wood / +%d food" % [defense_turn, defense_breaches, gold_reward, wood_reward, food_reward])
+			report += " • DEFENSE VICTORY! +%d gold, +%d wood, +%d food" % [gold_reward, wood_reward, food_reward]
+	if defense_finished and defense_hq_hp <= 0:
+		defense_history.push_front("Defeat • wave %d/3 • %d turns • %d breaches" % [defense_wave, defense_turn, defense_breaches])
+	if defense_history.size() > 10:
+		defense_history.resize(10)
 	defense_report.text = report
 	_save_game()
 	_refresh_map()
 	_refresh()
 	_refresh_village_defense_board()
+
+
+func _upgrade_village_defense(kind: String) -> void:
+	var level := wall_upgrade_level if kind == "Wall" else trap_upgrade_level
+	if level >= 5:
+		return
+	if kind == "Wall":
+		var cost_wood := 160 * level
+		var cost_stone := 70 * level
+		if wood < cost_wood or stone < cost_stone:
+			status_label.text = "Not enough wood and stone to upgrade walls."
+			return
+		wood -= cost_wood
+		stone -= cost_stone
+		wall_upgrade_level += 1
+	else:
+		var cost_gold := 140 * level
+		var cost_wood := 120 * level
+		if gold < cost_gold or wood < cost_wood:
+			status_label.text = "Not enough gold and wood to upgrade traps."
+			return
+		gold -= cost_gold
+		wood -= cost_wood
+		trap_upgrade_level += 1
+	status_label.text = "%s upgraded to level %d." % [kind, level + 1]
+	_save_game()
+	_refresh()
+
+
+func _repair_village_defenses() -> void:
+	var cost_gold := village_hq_damage * 2 + village_tower_damage
+	var cost_wood := village_hq_damage + village_tower_damage
+	if village_hq_damage == 0 and village_tower_damage == 0:
+		return
+	if gold < cost_gold or wood < cost_wood:
+		status_label.text = "Repair needs %d gold and %d wood." % [cost_gold, cost_wood]
+		return
+	gold -= cost_gold
+	wood -= cost_wood
+	village_hq_damage = 0
+	village_tower_damage = 0
+	status_label.text = "Village HQ and Archer Tower fully repaired."
+	_save_game()
+	_refresh()
+
+
+func _show_defense_history() -> void:
+	var summary := "No defense battles recorded."
+	if not defense_history.is_empty():
+		summary = "RECENT DEFENSES\n" + "\n".join(defense_history)
+	status_label.text = summary
 
 
 func _refresh_village_defense_board() -> void:
